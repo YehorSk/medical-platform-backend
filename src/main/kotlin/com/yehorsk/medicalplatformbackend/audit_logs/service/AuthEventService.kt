@@ -63,7 +63,9 @@ class AuthEventService(
     fun getMyAuthEvents(page: Int, size: Int): PagedResponseDto<AuthEventResponseDto> {
         val userId = currentUserProvider.getCurrentUserId()
         val pageRequest = PageRequest.of(page.coerceAtLeast(0), size.coerceIn(1, MAX_PAGE_SIZE))
-        val result = auditLogRepository.findAllByAccessedByIdAndMedicalCardIdIsNullOrderByCreatedAtDesc(userId, pageRequest)
+        val result = auditLogRepository.findAllByAccessedByIdAndMedicalCardIdIsNullAndActionInOrderByCreatedAtDesc(
+            userId, AuditLogAction.AUTH_ACTIONS, pageRequest
+        )
 
         return PagedResponseDto(
             content = result.content.map {

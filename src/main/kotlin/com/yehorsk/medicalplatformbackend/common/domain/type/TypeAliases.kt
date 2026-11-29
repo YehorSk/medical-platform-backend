@@ -22,3 +22,4 @@ typealias ConversationId = UUID
 typealias MessageId = UUID
 typealias AuditLogId = UUID
 typealias MedicalRecordAttachmentId = UUID
+typealias NotificationId = UUID

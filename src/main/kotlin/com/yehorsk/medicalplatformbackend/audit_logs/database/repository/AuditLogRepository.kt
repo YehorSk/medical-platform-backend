@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.audit_logs.database.repository
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogEntity
 import com.yehorsk.medicalplatformbackend.common.domain.type.AuditLogId
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalCardId
@@ -20,9 +21,10 @@ interface AuditLogRepository : JpaRepository<AuditLogEntity, AuditLogId> {
         pageable: Pageable
     ): Page<AuditLogEntity>
 
-    // Account activity of one user: the rows without a medical card (login, logout, password reset)
-    fun findAllByAccessedByIdAndMedicalCardIdIsNullOrderByCreatedAtDesc(
+    // Account activity of one user: the rows without a medical card, limited to the given actions (login, logout, password reset)
+    fun findAllByAccessedByIdAndMedicalCardIdIsNullAndActionInOrderByCreatedAtDesc(
         userId: UserId,
+        actions: Collection<AuditLogAction>,
         pageable: Pageable
     ): Page<AuditLogEntity>
 }

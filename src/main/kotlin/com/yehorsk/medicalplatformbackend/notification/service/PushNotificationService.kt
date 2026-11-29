@@ -8,6 +8,7 @@ import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.notification.exceptions.types.InvalidDeviceTokenException
 import com.yehorsk.medicalplatformbackend.notification.infra.database.DeviceTokenRepository
 import com.yehorsk.medicalplatformbackend.notification.infra.database.model.DeviceTokenEntity
+import com.yehorsk.medicalplatformbackend.notification.infra.database.model.NotificationType
 import com.yehorsk.medicalplatformbackend.notification.infra.database.model.PlatformEntity
 import com.yehorsk.medicalplatformbackend.notification.infra.mappers.toDeviceToken
 import com.yehorsk.medicalplatformbackend.notification.infra.notifications.model.AppointmentNotificationType
@@ -21,13 +22,15 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
 import java.time.Instant
+import java.util.UUID
 import java.util.concurrent.ConcurrentSkipListMap
 
 @Service
 class PushNotificationService(
     private val tokenRepository: DeviceTokenRepository,
     private val firebaseService: FirebaseNotificationService,
-    private val eventPublisher: ApplicationEventPublisher
+    private val eventPublisher: ApplicationEventPublisher,
+    private val notificationHistoryService: NotificationHistoryService
 ) {
 
     companion object {
@@ -94,6 +97,8 @@ class PushNotificationService(
             userIds = recipientUserIds - senderUserId,
             title = "New message from $senderUsername",
             message = "You have a new message",
+            type = NotificationType.NEW_MESSAGE,
+            referenceId = conversationId,
             collapseKey = conversationId.toString(),
             data = mapOf(
                 "type" to "new_message",
@@ -112,6 +117,8 @@ class PushNotificationService(
             userIds = listOf(doctorId),
             title = "File upload problem",
             message = "A file attached to a medical record could not be verified. Please upload it again.",
+            type = NotificationType.ATTACHMENT_SCAN_FAILED,
+            referenceId = medicalRecordId,
             collapseKey = "medical-record-$medicalRecordId",
             data = mapOf(
                 "type" to "attachment_scan_failed",
@@ -144,10 +151,21 @@ class PushNotificationService(
                 "Upcoming appointment" to "You have an appointment with $counterpartName soon"
         }
 
+        val notificationType = when (type) {
+            AppointmentNotificationType.REQUESTED -> NotificationType.APPOINTMENT_REQUESTED
+            AppointmentNotificationType.RESCHEDULED -> NotificationType.APPOINTMENT_RESCHEDULED
+            AppointmentNotificationType.CONFIRMED -> NotificationType.APPOINTMENT_CONFIRMED
+            AppointmentNotificationType.REJECTED -> NotificationType.APPOINTMENT_REJECTED
+            AppointmentNotificationType.CANCELLED -> NotificationType.APPOINTMENT_CANCELLED
+            AppointmentNotificationType.REMINDER -> NotificationType.APPOINTMENT_REMINDER
+        }
+
         notifyUsers(
             userIds = listOf(recipientId),
             title = title,
             message = message,
+            type = notificationType,
+            referenceId = appointmentId,
             collapseKey = "appointment-$appointmentId",
             data = mapOf(
                 "type" to "appointment_${type.name.lowercase()}",
@@ -157,37 +175,56 @@ class PushNotificationService(
         )
     }
 
+    // Every push goes through here so it is also stored in the notification history (see CLAUDE.md, section 4)
     private fun notifyUsers(
         userIds: Collection<UserId>,
         title: String,
         message: String,
+        type: NotificationType,
+        referenceId: UUID,
         collapseKey: String,
         data: Map<String, String>
     ) {
-        if (userIds.isEmpty()) return
+        val recipientIds = userIds.distinct()
+        if (recipientIds.isEmpty()) return
 
-        // Before the token lookup: desktop clients have no FCM token and rely on this alone
-        eventPublisher.publishEvent(
-            UserNotificationEvent(userIds = userIds, title = title, body = message, data = data)
-        )
-
-        val recipients = tokenRepository.findByUserIdIn(userIds.distinct())
-            .map(DeviceTokenEntity::toDeviceToken)
-
-        if (recipients.isEmpty()) {
-            log.debug("No device tokens found for users {}", userIds)
-            return
+        // A failed history write must not block the push itself
+        val notificationIds = try {
+            notificationHistoryService.record(recipientIds, type, referenceId)
+        } catch (e: Exception) {
+            log.error("Failed to store notification {} for reference {}", type, referenceId, e)
+            emptyMap()
         }
 
-        sendWithRetry(
-            PushNotification(
-                title = title,
-                recipients = recipients,
-                message = message,
-                collapseKey = collapseKey,
-                data = data
+        // Per user, since each one carries their own notificationId
+        recipientIds.forEach { userId ->
+            val userData = notificationIds[userId]
+                ?.let { data + ("notificationId" to it.toString()) }
+                ?: data
+
+            // Before the token lookup: desktop clients have no FCM token and rely on this alone
+            eventPublisher.publishEvent(
+                UserNotificationEvent(userIds = listOf(userId), title = title, body = message, data = userData)
             )
-        )
+
+            val recipients = tokenRepository.findByUserIdIn(listOf(userId))
+                .map(DeviceTokenEntity::toDeviceToken)
+
+            if (recipients.isEmpty()) {
+                log.debug("No device tokens found for user {}", userId)
+                return@forEach
+            }
+
+            sendWithRetry(
+                PushNotification(
+                    title = title,
+                    recipients = recipients,
+                    message = message,
+                    collapseKey = collapseKey,
+                    data = userData
+                )
+            )
+        }
     }
 
     private fun sendWithRetry(
