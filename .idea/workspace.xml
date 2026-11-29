@@ -7,17 +7,36 @@
     <option name="selectedModelId" value="auto" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="34e20241-fa19-4f69-aea9-c2529efc2016" name="Changes" comment="modified getAllDoctors endpoint">
-      <change afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/doctor/service/dto/response/DoctorDetailsResponseDto.kt" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/doctor/service/dto/response/PatientHasDoctorResponseDto.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/doctor/controller/DoctorController.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/doctor/controller/DoctorController.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/doctor/database/repository/DoctorRepository.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/doctor/database/repository/DoctorRepository.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/doctor/mappers/DoctorMappers.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/doctor/mappers/DoctorMappers.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/doctor/service/DoctorService.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/doctor/service/DoctorService.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/doctor/service/dto/response/DoctorResponseDto.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/doctor/service/dto/response/DoctorResponseDto.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/patient_doctor_access/database/entity/PatientHasDoctorEntity.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/patient_doctor_access/database/entity/PatientHasDoctorEntity.kt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/patient_doctor_access/database/repository/PatientHasDoctorRepository.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/patient_doctor_access/database/repository/PatientHasDoctorRepository.kt" afterDir="false" />
+    <list default="true" id="34e20241-fa19-4f69-aea9-c2529efc2016" name="Changes" comment="filter appointments">
+      <change afterPath="$PROJECT_DIR$/docs/diagrams/spracovanie-suborov-sekvencny.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/diagrams/spracovanie-suborov-sekvencny.svg" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/diagrams/spracovanie-suborov.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/diagrams/stavy-prilohy.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/diagrams/stavy-prilohy.svg" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/compiler.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/copilotDiffState.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources.local.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/c148a583-519c-430e-94f6-5b4c0487b682.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/c148a583-519c-430e-94f6-5b4c0487b682/storage_v2/_src_/database/medical_platform.YdKFdQ.meta" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/c148a583-519c-430e-94f6-5b4c0487b682/storage_v2/_src_/database/medical_platform.YdKFdQ/schema/information_schema.FNRwLQ.meta" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/c148a583-519c-430e-94f6-5b4c0487b682/storage_v2/_src_/database/medical_platform.YdKFdQ/schema/pg_catalog.0S1ZNQ.meta" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/c148a583-519c-430e-94f6-5b4c0487b682/storage_v2/_src_/database/medical_platform.YdKFdQ/schema/public.abK9xQ.meta" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dataSources/data_sources_history.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/gradle.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/kotlinc.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/modules.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/audit_logs/database/model/AuditLogEntity.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/audit_logs/database/model/AuditLogEntity.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/audit_logs/database/repository/AuditLogRepository.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/audit_logs/database/repository/AuditLogRepository.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/audit_logs/service/AuthEventService.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/audit_logs/service/AuthEventService.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/common/domain/type/TypeAliases.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/common/domain/type/TypeAliases.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/notification/exceptions/DeviceTokenExceptionHandler.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/notification/exceptions/DeviceTokenExceptionHandler.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/notification/mappers/NotificationMappers.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/notification/mappers/NotificationMappers.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/notification/service/PushNotificationService.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/com/yehorsk/medicalplatformbackend/notification/service/PushNotificationService.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/application.properties" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/application.properties" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -30,7 +49,7 @@
     </persistenceIdMap>
   </component>
   <component name="EmbeddingIndexingInfo">
-    <option name="cachedIndexableFilesCount" value="122" />
+    <option name="cachedIndexableFilesCount" value="273" />
     <option name="fileBasedEmbeddingIndicesEnabled" value="true" />
   </component>
   <component name="ExternalProjectsData">
@@ -58,10 +77,11 @@
   <component name="FileTemplateManagerImpl">
     <option name="RECENT_TEMPLATES">
       <list>
+        <option value="Kotlin Object" />
         <option value="Kotlin Interface" />
+        <option value="Kotlin File" />
         <option value="Kotlin Data Class" />
         <option value="Kotlin Class" />
-        <option value="Kotlin File" />
       </list>
     </option>
   </component>
@@ -93,61 +113,61 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0" />
-      <entry key="MS500" value="1.0" />
-      <entry key="S2" value="1.0000000000013582" />
-      <entry key="S5" value="1.0000182096897963" />
-      <entry key="S10" value="1.0049868976196596" />
-      <entry key="S30" value="1.343302167025865" />
-      <entry key="S60" value="2.284007372947311" />
-      <entry key="M2" value="3.9782976740895397" />
-      <entry key="M5" value="6.776791091549982" />
-      <entry key="M10" value="8.593259671482734" />
-      <entry key="M15" value="10.080401386890859" />
-      <entry key="M30" value="19.277166140283086" />
-      <entry key="H1" value="44.22522064504801" />
-      <entry key="H2" value="84.2115150754845" />
-      <entry key="H4" value="142.51655079541817" />
-      <entry key="D1" value="619.6102291534281" />
-      <entry key="W1" value="1227.064719002893" />
+      <entry key="MS100" value="1.012691443693066" />
+      <entry key="MS500" value="1.4175442162041096" />
+      <entry key="S2" value="1.8672440223126063" />
+      <entry key="S5" value="2.972735160300031" />
+      <entry key="S10" value="6.088748196074243" />
+      <entry key="S30" value="18.83180992228636" />
+      <entry key="S60" value="28.372877422995614" />
+      <entry key="M2" value="35.512518669303304" />
+      <entry key="M5" value="40.87860595241503" />
+      <entry key="M10" value="43.012081169158286" />
+      <entry key="M15" value="44.067998501642776" />
+      <entry key="M30" value="46.47378910988853" />
+      <entry key="H1" value="50.967587866754755" />
+      <entry key="H2" value="66.03009109180091" />
+      <entry key="H4" value="114.91950824170317" />
+      <entry key="D1" value="665.276442003483" />
+      <entry key="W1" value="2010.9219042116606" />
     </decayedCancelled>
     <decayedSelected>
-      <entry key="MS100" value="6.703580183216193E-293" />
-      <entry key="MS500" value="3.6750340027624097E-59" />
-      <entry key="S2" value="2.4621547212791422E-15" />
-      <entry key="S5" value="1.4339739600372546E-6" />
-      <entry key="S10" value="0.0012051214627798695" />
-      <entry key="S30" value="0.1347826643379269" />
-      <entry key="S60" value="0.5869272603781278" />
-      <entry key="M2" value="1.4209786467594248" />
-      <entry key="M5" value="2.5906376902717274" />
-      <entry key="M10" value="3.229507738865805" />
-      <entry key="M15" value="3.6331168086560734" />
-      <entry key="M30" value="5.566963298221573" />
-      <entry key="H1" value="10.784836352955057" />
-      <entry key="H2" value="19.53389136670395" />
-      <entry key="H4" value="35.43216506701208" />
-      <entry key="D1" value="333.241167661883" />
-      <entry key="W1" value="776.1978297992589" />
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="0.0" />
+      <entry key="S10" value="0.0" />
+      <entry key="S30" value="1.3844005109853956E-141" />
+      <entry key="S60" value="3.7207532987090074E-71" />
+      <entry key="M2" value="6.099797782475255E-36" />
+      <entry key="M5" value="8.205899150749825E-15" />
+      <entry key="M10" value="9.0594654865811E-8" />
+      <entry key="M15" value="2.030214455047776E-5" />
+      <entry key="M30" value="0.0068828623229731335" />
+      <entry key="H1" value="0.4439385811005271" />
+      <entry key="H2" value="5.979555572536606" />
+      <entry key="H4" value="28.29784708998437" />
+      <entry key="D1" value="280.5983605574945" />
+      <entry key="W1" value="1045.4996428120917" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.016746460352129573" />
-      <entry key="MS500" value="0.4413514981453274" />
-      <entry key="S2" value="0.8150723324028376" />
-      <entry key="S5" value="0.9214742585575152" />
-      <entry key="S10" value="0.964702668204706" />
-      <entry key="S30" value="1.438319233117944" />
-      <entry key="S60" value="2.8196633814559133" />
-      <entry key="M2" value="5.348061980502057" />
-      <entry key="M5" value="9.332413463113873" />
-      <entry key="M10" value="11.80105566205287" />
-      <entry key="M15" value="13.696947208935494" />
-      <entry key="M30" value="24.83000986026247" />
-      <entry key="H1" value="54.99525588080553" />
-      <entry key="H2" value="103.73161074754552" />
-      <entry key="H4" value="177.9365652292705" />
-      <entry key="D1" value="952.8384635883466" />
-      <entry key="W1" value="2003.2585610978458" />
+      <entry key="MS100" value="0.012691443693066172" />
+      <entry key="MS500" value="0.4175446485972304" />
+      <entry key="S2" value="0.8917303337727602" />
+      <entry key="S5" value="2.1710344438718168" />
+      <entry key="S10" value="5.445233171629164" />
+      <entry key="S30" value="18.432928360002144" />
+      <entry key="S60" value="28.12403558034187" />
+      <entry key="M2" value="35.37195336510846" />
+      <entry key="M5" value="40.81788723956844" />
+      <entry key="M10" value="42.98087999560399" />
+      <entry key="M15" value="44.04693403194484" />
+      <entry key="M30" value="46.46975561946102" />
+      <entry key="H1" value="51.40544275467351" />
+      <entry key="H2" value="72.00393899415002" />
+      <entry key="H4" value="143.2090408957792" />
+      <entry key="D1" value="945.8631251987043" />
+      <entry key="W1" value="3056.4158916311762" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -170,16 +190,20 @@
     </option>
     <option name="panelTemplate">
       <template>
+        <option name="ensembleEnabled" value="true" />
+        <option name="ensembleTierId" value="balance" />
         <option name="modeId" value="Agent" />
         <option name="model">
           <model>
             <option name="modelType" value="builtin_id" />
-            <option name="modelValue" value="auto" />
+            <option name="modelValue" value="ensemble" />
           </model>
         </option>
-        <option name="targetType" value="LOCAL" />
+        <option name="targetType" value="BACKGROUND" />
+        <option name="worktreeMode" value="WORKSPACE" />
       </template>
     </option>
+    <option name="version" value="1" />
   </component>
   <component name="ProjectViewState">
     <option name="showLibraryContents" value="true" />
@@ -206,12 +230,15 @@
     &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
     &quot;junie.onboarding.icon.badge.shown&quot;: &quot;true&quot;,
     &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;D:/projects/DiplomaProject/medical-platform-backend/src/main/kotlin/com/yehorsk/medicalplatformbackend/user/service/validation&quot;,
+    &quot;last_opened_file_path&quot;: &quot;D:/projects/DiplomaProject/medical-platform-backend/src/main/resources&quot;,
     &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.jshint&quot;: &quot;true&quot;,
     &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
     &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.jshint&quot;: &quot;&quot;,
     &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
     &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;run.code.analysis.last.selected.profile&quot;: &quot;pProject Default&quot;,
     &quot;settings.editor.selected.configurable&quot;: &quot;reference.settings.ide.settings.uml&quot;,
     &quot;to.speed.mode.migration.done&quot;: &quot;true&quot;,
     &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
@@ -224,21 +251,25 @@
 }</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
+      <recent name="D:\projects\DiplomaProject\medical-platform-backend\src\main\resources" />
       <recent name="D:\projects\DiplomaProject\medical-platform-backend\src\main\kotlin\com\yehorsk\medicalplatformbackend\user\service\validation" />
       <recent name="D:\projects\DiplomaProject\medical-platform-backend\src\main\kotlin\com\yehorsk\medicalplatformbackend\medical_card" />
       <recent name="D:\projects\DiplomaProject\medical-platform-backend\src\main\kotlin\com\yehorsk\medicalplatformbackend\user\exceptions\types" />
       <recent name="D:\projects\DiplomaProject\medical-platform-backend" />
+    </key>
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="D:\projects\DiplomaProject\medical-platform-backend\src\main\resources" />
     </key>
     <key name="CopyKotlinDeclarationDialog.RECENTS_KEY">
       <recent name="com.yehorsk.medicalplatformbackend.user.exceptions.types" />
       <recent name="com.yehorsk.medicalplatformbackend.user.database.repository" />
     </key>
     <key name="K2MoveDeclarationsDialog.RECENT_PACKAGE_KEY">
-      <recent name="com.yehorsk.medicalplatformbackend.user.service" />
-      <recent name="com.yehorsk.medicalplatformbackend.user" />
-      <recent name="com.yehorsk.medicalplatformbackend.doctor.database.repository" />
-      <recent name="com.yehorsk.medicalplatformbackend.common.util" />
-      <recent name="com.yehorsk.medicalplatformbackend.common.security" />
+      <recent name="com.yehorsk.medicalplatformbackend.medical_card.service.dto.response" />
+      <recent name="com.yehorsk.medicalplatformbackend.notification.service" />
+      <recent name="com.yehorsk.medicalplatformbackend.chat.database.model" />
+      <recent name="com.yehorsk.medicalplatformbackend.doctor.service.dto" />
+      <recent name="com.yehorsk.medicalplatformbackend.doctor.database.repository.unused" />
     </key>
   </component>
   <component name="RunManager">
@@ -247,7 +278,14 @@
         <env name="JWT_SECRET_BASE64" value="Buvthqc5RFTZN4+1JNtt/DyIpdGFlhcmWRmo5y2o/y0=" />
       </envs>
       <module name="medical-platform-backend.main" />
+      <option name="SHORTEN_COMMAND_LINE" value="ARGS_FILE" />
       <option name="SPRING_BOOT_MAIN_CLASS" value="com.yehorsk.medicalplatformbackend.MedicalPlatformBackendApplication" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration default="true" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+      <option name="SHORTEN_COMMAND_LINE" value="ARGS_FILE" />
       <method v="2">
         <option name="Make" enabled="true" />
       </method>
@@ -256,8 +294,8 @@
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
-        <option value="bundled-jdk-30f59d01ecdd-63390994e64e-intellij.indexing.shared.core-IU-262.8665.258" />
-        <option value="bundled-js-predefined-d6986cc7102b-4abd2a77f808-JavaScript-IU-262.8665.258" />
+        <option value="bundled-jdk-30f59d01ecdd-ac68fc9d2b05-intellij.indexing.shared.core-IU-263.7307.200" />
+        <option value="bundled-js-predefined-d6986cc7102b-56aff7b04f6f-JavaScript-IU-263.7307.200" />
       </set>
     </attachedChunks>
   </component>
@@ -448,23 +486,32 @@
     </option>
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Implement basic user authentication" />
-    <MESSAGE value="Add repositories and seeders for allergen and specialization entities" />
-    <MESSAGE value="Refactor exception handling" />
-    <MESSAGE value="Approve doctor, add/remove specializations" />
-    <MESSAGE value="Introduce patient-doctor access feature" />
+    <MESSAGE value="Continue working on appointment creation logic" />
+    <MESSAGE value="Create appointment handle duplication" />
+    <MESSAGE value="Cancel appointment + minor" />
+    <MESSAGE value="Updated Appointment Response structure" />
+    <MESSAGE value="schedule get available times fix" />
+    <MESSAGE value="Reschedule Appointment" />
+    <MESSAGE value="Working on chat feature" />
+    <MESSAGE value="Dtos + ConversationRepository" />
+    <MESSAGE value="Firebase" />
+    <MESSAGE value="Message Service + Events" />
+    <MESSAGE value="Return Patients" />
+    <MESSAGE value="Medical Card Service" />
+    <MESSAGE value="Appointment times fix" />
+    <MESSAGE value="Medical Record Entity" />
+    <MESSAGE value="Create Medical Record + Update and Get Medical Card Info" />
+    <MESSAGE value="Create Medical Record works" />
+    <MESSAGE value="S3 Config + Working on chat" />
     <MESSAGE value="minor updates" />
-    <MESSAGE value="PasswordResetService" />
-    <MESSAGE value="&quot;me&quot; endpoint" />
-    <MESSAGE value="update profile" />
-    <MESSAGE value="ApiResponse" />
-    <MESSAGE value="update user bug fix" />
-    <MESSAGE value="working on PatientHasDoctors functionality" />
-    <MESSAGE value="minor" />
-    <MESSAGE value="Workplace, Clinic, DoctorSchedule entities" />
-    <MESSAGE value="Doctor with Specialization one to many, search doctors with filters and pagination" />
-    <MESSAGE value="modified getAllDoctors endpoint" />
-    <option name="LAST_COMMIT_MESSAGE" value="modified getAllDoctors endpoint" />
+    <MESSAGE value="Minor updates + need to find replacement for Minio" />
+    <MESSAGE value="security and chat updates" />
+    <MESSAGE value="upload files" />
+    <MESSAGE value="Audit all medical card access attempts, add patient audit log endpoint" />
+    <MESSAGE value="audit logs updates" />
+    <MESSAGE value="fcm" />
+    <MESSAGE value="filter appointments" />
+    <option name="LAST_COMMIT_MESSAGE" value="filter appointments" />
   </component>
   <component name="XSLT-Support.FileAssociations.UIState">
     <expand />
