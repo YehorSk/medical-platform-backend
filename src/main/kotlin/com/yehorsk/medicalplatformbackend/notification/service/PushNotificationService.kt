@@ -82,7 +82,6 @@ class PushNotificationService(
         tokenRepository.deleteByUserId(userId)
     }
 
-    // A session that expired without logout leaves its devices behind; they must stop receiving pushes
     @Transactional
     fun unregisterDevicesWithoutActiveSession(now: Instant): Int =
         tokenRepository.deleteForUsersWithoutActiveSession(now)
@@ -101,7 +100,6 @@ class PushNotificationService(
             referenceId = conversationId,
             collapseKey = conversationId.toString(),
             data = mapOf(
-                "type" to "new_message",
                 "conversationId" to conversationId.toString()
             )
         )
@@ -121,7 +119,6 @@ class PushNotificationService(
             referenceId = medicalRecordId,
             collapseKey = "medical-record-$medicalRecordId",
             data = mapOf(
-                "type" to "attachment_scan_failed",
                 "medicalRecordId" to medicalRecordId.toString(),
                 "attachmentId" to attachmentId.toString(),
                 "status" to status
@@ -168,14 +165,12 @@ class PushNotificationService(
             referenceId = appointmentId,
             collapseKey = "appointment-$appointmentId",
             data = mapOf(
-                "type" to "appointment_${type.name.lowercase()}",
                 "appointmentId" to appointmentId.toString(),
                 "dateTime" to dateTime.toString()
             )
         )
     }
 
-    // Every push goes through here so it is also stored in the notification history (see CLAUDE.md, section 4)
     private fun notifyUsers(
         userIds: Collection<UserId>,
         title: String,
@@ -196,11 +191,13 @@ class PushNotificationService(
             emptyMap()
         }
 
-        // Per user, since each one carries their own notificationId
+        // "type" always matches NotificationType.name, the same value the history API returns
+        val typedData = data + ("type" to type.name)
+
         recipientIds.forEach { userId ->
             val userData = notificationIds[userId]
-                ?.let { data + ("notificationId" to it.toString()) }
-                ?: data
+                ?.let { typedData + ("notificationId" to it.toString()) }
+                ?: typedData
 
             // Before the token lookup: desktop clients have no FCM token and rely on this alone
             eventPublisher.publishEvent(

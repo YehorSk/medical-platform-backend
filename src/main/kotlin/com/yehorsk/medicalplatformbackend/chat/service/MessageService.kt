@@ -34,7 +34,6 @@ class MessageService(
             .findConversationEntityByParticipantId(request.conversationId, senderId)
             ?: throw ConversationNotFoundException()
 
-        // Chat is only open while the patient has an approved relation with the doctor
         val relation = patientHasDoctorRepository.getRelation(
             patientId = conversation.patient.id!!,
             doctorId = conversation.doctor.id!!

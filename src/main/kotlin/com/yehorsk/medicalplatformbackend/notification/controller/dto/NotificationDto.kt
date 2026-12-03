@@ -5,7 +5,6 @@ import com.yehorsk.medicalplatformbackend.notification.infra.database.model.Noti
 import java.time.Instant
 import java.util.UUID
 
-/** No text: the client renders it from [type] and opens [referenceId] */
 data class NotificationDto(
     val id: NotificationId,
     val type: NotificationType,

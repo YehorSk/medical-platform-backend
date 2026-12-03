@@ -27,7 +27,6 @@ class EventPublisher(
         }
     }
 
-    // Defers publishing until the surrounding transaction commits, so a rollback never produces an event
     fun <T: MedConnectEvent> publishAfterCommit(event: T) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             publish(event)

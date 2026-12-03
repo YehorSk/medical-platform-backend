@@ -7,7 +7,6 @@ data class PushNotification(
     val title: String,
     val recipients: List<DeviceToken>,
     val message: String,
-    // Android replaces an older unread notification with the same key instead of stacking them
     val collapseKey: String,
     val data: Map<String, String>
 )

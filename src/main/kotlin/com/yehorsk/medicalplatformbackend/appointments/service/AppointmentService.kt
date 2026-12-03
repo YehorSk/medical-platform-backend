@@ -319,7 +319,6 @@ class AppointmentService(
             return
         }
 
-        // Moved to another doctor: for the previous one the appointment is gone, for the new one it is a fresh request
         eventPublisher.publishAfterCommit(
             AppointmentEvent.Cancelled(
                 appointmentId = appointment.id!!,
@@ -375,7 +374,7 @@ class AppointmentService(
                 AppointmentStatus.REJECTED,
                 AppointmentStatus.CANCELLED
             ),
-            AppointmentStatus.CONFIRMED to listOf(AppointmentStatus.CANCELLED),
+            AppointmentStatus.CONFIRMED to listOf(AppointmentStatus.CANCELLED, AppointmentStatus.COMPLETED),
             AppointmentStatus.REJECTED to listOf(),
             AppointmentStatus.CANCELLED to listOf()
         )
