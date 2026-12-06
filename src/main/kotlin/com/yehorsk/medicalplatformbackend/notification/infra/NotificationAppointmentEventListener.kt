@@ -23,6 +23,8 @@ class NotificationAppointmentEventListener(
                     Triple(event.doctorId, AppointmentNotificationType.REQUESTED, event.patientName)
                 is AppointmentEvent.Rescheduled ->
                     Triple(event.doctorId, AppointmentNotificationType.RESCHEDULED, event.patientName)
+                is AppointmentEvent.RescheduledByDoctor ->
+                    Triple(event.patientId, AppointmentNotificationType.RESCHEDULED_BY_DOCTOR, event.doctorName)
                 is AppointmentEvent.Confirmed ->
                     Triple(event.patientId, AppointmentNotificationType.CONFIRMED, event.doctorName)
                 is AppointmentEvent.Rejected ->

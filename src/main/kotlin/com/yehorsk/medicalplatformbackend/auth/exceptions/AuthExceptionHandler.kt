@@ -33,8 +33,12 @@ class AuthExceptionHandler {
     fun onInvalidResetCode(e: InvalidResetCodeException, request: HttpServletRequest) =
         e.toResponse(request)
 
-    @ExceptionHandler(ExpiredResetCodeException::class)
-    fun onExpiredResetCode(e: ExpiredResetCodeException, request: HttpServletRequest) =
+    @ExceptionHandler(WeakPasswordException::class)
+    fun onWeakPassword(e: WeakPasswordException, request: HttpServletRequest) =
+        e.toResponse(request)
+
+    @ExceptionHandler(WrongCurrentPasswordException::class)
+    fun onWrongCurrentPassword(e: WrongCurrentPasswordException, request: HttpServletRequest) =
         e.toResponse(request)
 
     @ExceptionHandler(TooManyAttemptsException::class)

@@ -138,6 +138,8 @@ class PushNotificationService(
                 "New appointment request" to "$counterpartName requested an appointment"
             AppointmentNotificationType.RESCHEDULED ->
                 "Appointment rescheduled" to "$counterpartName moved their appointment to a new time"
+            AppointmentNotificationType.RESCHEDULED_BY_DOCTOR ->
+                "Appointment rescheduled" to "$counterpartName moved your appointment to a new time"
             AppointmentNotificationType.CONFIRMED ->
                 "Appointment confirmed" to "$counterpartName confirmed your appointment"
             AppointmentNotificationType.REJECTED ->
@@ -151,6 +153,7 @@ class PushNotificationService(
         val notificationType = when (type) {
             AppointmentNotificationType.REQUESTED -> NotificationType.APPOINTMENT_REQUESTED
             AppointmentNotificationType.RESCHEDULED -> NotificationType.APPOINTMENT_RESCHEDULED
+            AppointmentNotificationType.RESCHEDULED_BY_DOCTOR -> NotificationType.APPOINTMENT_RESCHEDULED_BY_DOCTOR
             AppointmentNotificationType.CONFIRMED -> NotificationType.APPOINTMENT_CONFIRMED
             AppointmentNotificationType.REJECTED -> NotificationType.APPOINTMENT_REJECTED
             AppointmentNotificationType.CANCELLED -> NotificationType.APPOINTMENT_CANCELLED

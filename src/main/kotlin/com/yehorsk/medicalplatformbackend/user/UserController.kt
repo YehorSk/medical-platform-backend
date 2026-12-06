@@ -1,6 +1,7 @@
 package com.yehorsk.medicalplatformbackend.user
 
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.UserResponseDto
+import com.yehorsk.medicalplatformbackend.common.api.config.IpRateLimit
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponse
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
 import com.yehorsk.medicalplatformbackend.user.service.UserService
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import java.util.concurrent.TimeUnit
 
 @RestController
 @RequestMapping("/api/user")
@@ -30,6 +32,11 @@ class UserController(
     }
 
     @PostMapping("/change-password")
+    @IpRateLimit(
+        requests = 10,
+        duration = 1L,
+        unit = TimeUnit.HOURS
+    )
     fun changePassword(@Valid @RequestBody request: ChangePasswordRequestDto): ApiResponse {
         return userService.changePassword(request)
     }

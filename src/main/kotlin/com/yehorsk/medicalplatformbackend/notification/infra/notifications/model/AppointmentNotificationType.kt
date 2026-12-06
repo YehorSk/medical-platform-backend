@@ -3,6 +3,7 @@ package com.yehorsk.medicalplatformbackend.notification.infra.notifications.mode
 enum class AppointmentNotificationType {
     REQUESTED,
     RESCHEDULED,
+    RESCHEDULED_BY_DOCTOR,
     CONFIRMED,
     REJECTED,
     CANCELLED,

@@ -31,6 +31,15 @@ sealed class AppointmentEvent(
         override val eventKey: String = AppointmentEventConstants.APPOINTMENT_RESCHEDULED
     ) : AppointmentEvent(), MedConnectEvent
 
+    // Sent to the patient when the doctor moves the appointment to a new time
+    data class RescheduledByDoctor(
+        override val appointmentId: AppointmentId,
+        override val dateTime: Instant,
+        val patientId: UserId,
+        val doctorName: String,
+        override val eventKey: String = AppointmentEventConstants.APPOINTMENT_RESCHEDULED_BY_DOCTOR
+    ) : AppointmentEvent(), MedConnectEvent
+
     data class Confirmed(
         override val appointmentId: AppointmentId,
         override val dateTime: Instant,

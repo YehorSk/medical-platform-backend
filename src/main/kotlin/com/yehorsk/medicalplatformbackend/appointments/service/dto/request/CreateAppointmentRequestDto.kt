@@ -3,16 +3,15 @@ package com.yehorsk.medicalplatformbackend.appointments.service.dto.request
 import com.fasterxml.jackson.annotation.JsonFormat
 import com.yehorsk.medicalplatformbackend.common.domain.type.AppointmentId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
-import jakarta.annotation.Nullable
 import java.time.LocalDate
 import java.time.LocalTime
 import jakarta.validation.constraints.NotNull
-import jakarta.validation.constraints.Null
 
-data class CreateRescheduleAppointmentRequestDto(
+data class CreateAppointmentRequestDto(
 
-    @field:Nullable
-    val appointmentId: AppointmentId ?= null,
+    // Deprecated: rescheduling moved to POST /api/appointments/{id}/reschedule.
+    // Kept only so requests that still send it are rejected instead of silently creating a second booking.
+    val appointmentId: AppointmentId? = null,
 
     @field:NotNull
     var doctorId: UserId,
@@ -27,5 +26,3 @@ data class CreateRescheduleAppointmentRequestDto(
 
     var note: String = ""
 )
-
-

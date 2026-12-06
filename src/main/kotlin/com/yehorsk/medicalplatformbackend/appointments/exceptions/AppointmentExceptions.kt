@@ -25,3 +25,5 @@ class SlotAlreadyBookedException: AppException("SLOT_ALREADY_BOOKED", HttpStatus
 class SlotNotAvailableException: AppException("SLOT_NOT_AVAILABLE", HttpStatus.BAD_REQUEST, "This time slot is not available")
 
 class InvalidAppointmentFilterException: AppException("INVALID_APPOINTMENT_FILTER", HttpStatus.BAD_REQUEST, "Invalid appointment filter")
+
+class InvalidAppointmentRequestException: AppException("INVALID_APPOINTMENT_REQUEST", HttpStatus.BAD_REQUEST, "Invalid appointment request")

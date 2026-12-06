@@ -93,7 +93,6 @@ class ScheduleRulesTest {
 
     @Test
     fun `appointments outside the new schedule are conflicts`() {
-        // 2026-11-02 is a Monday, 2026-11-03 a Tuesday
         val onSlot = LocalDateTime.of(2026, 11, 2, 9, 30)
         val removedHour = LocalDateTime.of(2026, 11, 2, 11, 30)
         val removedDay = LocalDateTime.of(2026, 11, 3, 9, 0)

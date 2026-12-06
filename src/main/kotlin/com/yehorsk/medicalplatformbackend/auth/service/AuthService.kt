@@ -6,7 +6,6 @@ import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditFailure
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
-import com.yehorsk.medicalplatformbackend.common.service.MailService
 import com.yehorsk.medicalplatformbackend.common.util.JwtService
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.DoctorEntity
@@ -53,7 +52,8 @@ class AuthService(
     private val emailVerificationService: EmailVerificationService,
     private val eventPublisher: EventPublisher,
     private val pushNotificationService: PushNotificationService,
-    private val authEventService: AuthEventService
+    private val authEventService: AuthEventService,
+    private val passwordPolicy: PasswordPolicy
 ) {
 
     @Transactional
@@ -62,6 +62,8 @@ class AuthService(
         if (userRepository.findByEmail(request.email) != null) {
             throw UserAlreadyExistException()
         }
+
+        passwordPolicy.validate(request.password, request.email, request.firstName, request.lastName)
 
         val user = UserEntity(
             email = request.email,

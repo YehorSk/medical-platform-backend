@@ -51,4 +51,8 @@ class AppointmentExceptionHandler {
     @ExceptionHandler(InvalidAppointmentFilterException::class)
     fun onInvalidAppointmentFilter(e: InvalidAppointmentFilterException, request: HttpServletRequest) =
         e.toResponse(request)
+
+    @ExceptionHandler(InvalidAppointmentRequestException::class)
+    fun onInvalidAppointmentRequest(e: InvalidAppointmentRequestException, request: HttpServletRequest) =
+        e.toResponse(request)
 }

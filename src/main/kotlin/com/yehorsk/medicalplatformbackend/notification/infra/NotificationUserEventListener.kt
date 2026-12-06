@@ -1,16 +1,21 @@
 package com.yehorsk.medicalplatformbackend.notification.infra
 
+import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.common.domain.events.user.UserEvent
 import com.yehorsk.medicalplatformbackend.common.infra.MessageQueues
 import com.yehorsk.medicalplatformbackend.common.service.MailService
+import org.slf4j.LoggerFactory
 import org.springframework.amqp.rabbit.annotation.RabbitListener
 import org.springframework.stereotype.Component
 import java.time.Duration
 
 @Component
 class NotificationUserEventListener(
-    private val mailService: MailService
+    private val mailService: MailService,
+    private val userRepository: UserRepository
 ) {
+
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     @RabbitListener(queues = [MessageQueues.NOTIFICATION_USER_EVENTS])
     fun handleUserEvent(event: UserEvent) {
@@ -40,7 +45,26 @@ class NotificationUserEventListener(
                     expiresIn = Duration.ofMinutes(event.expiresInMinutes)
                 )
             }
+            is UserEvent.PasswordChanged -> sendPasswordChangedEmail(event)
             else -> Unit
+        }
+    }
+
+    // Logged, not rethrown: rethrowing would requeue the message in a tight loop
+    private fun sendPasswordChangedEmail(event: UserEvent.PasswordChanged) {
+        try {
+            val user = userRepository.findUserEntityById(event.userId)
+            if (user == null) {
+                logger.warn("Password-changed email skipped: user {} not found", event.userId)
+                return
+            }
+            mailService.sendPasswordChangedEmail(
+                email = user.email,
+                username = "${user.firstName} ${user.lastName}",
+                changedAt = event.occurredAt
+            )
+        } catch (e: Exception) {
+            logger.error("Failed to send password-changed email for user {}", event.userId, e)
         }
     }
 

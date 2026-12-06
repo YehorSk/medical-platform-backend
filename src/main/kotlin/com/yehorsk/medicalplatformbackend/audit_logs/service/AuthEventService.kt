@@ -40,7 +40,9 @@ class AuthEventService(
         userId: UserId,
         action: AuditLogAction,
         outcome: AuditLogOutcome = AuditLogOutcome.SUCCESS,
-        failureReason: AuditFailureReason? = null
+        failureReason: AuditFailureReason? = null,
+        // Non-sensitive context only (e.g. names of changed fields), never values
+        detail: String = ""
     ) {
         try {
             val request = (RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes)?.request
@@ -49,6 +51,7 @@ class AuthEventService(
                 action = action,
                 outcome = outcome,
                 failureReason = failureReason,
+                detail = detail,
                 ipAddress = request?.let { ipResolver.getClientIp(it) },
                 userAgent = request?.getHeader("User-Agent")?.take(512)
             )

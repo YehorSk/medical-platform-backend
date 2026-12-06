@@ -8,6 +8,9 @@ import org.springframework.mail.javamail.MimeMessageHelper
 import org.springframework.stereotype.Service
 import org.springframework.web.util.UriComponentsBuilder
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 @Service
 class MailService(
@@ -27,6 +30,20 @@ class MailService(
             to = email,
             subject = "Reset your password",
             body = "Hello $username this is your token $token it expires in $expiresIn"
+        )
+    }
+
+    fun sendPasswordChangedEmail(
+        email: String,
+        username: String,
+        changedAt: Instant
+    ) {
+        val time = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC).format(changedAt)
+        sendPlainText(
+            to = email,
+            subject = "Your password was changed",
+            body = "Hello $username, the password for your account was changed on $time. " +
+                "If this wasn't you, reset your password right away using \"Forgot password\" in the app."
         )
     }
 

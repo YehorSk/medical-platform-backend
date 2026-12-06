@@ -1,7 +1,8 @@
 package com.yehorsk.medicalplatformbackend.appointments.controller
 
 import com.yehorsk.medicalplatformbackend.appointments.service.AppointmentService
-import com.yehorsk.medicalplatformbackend.appointments.service.dto.request.CreateRescheduleAppointmentRequestDto
+import com.yehorsk.medicalplatformbackend.appointments.service.dto.request.CreateAppointmentRequestDto
+import com.yehorsk.medicalplatformbackend.appointments.service.dto.request.RescheduleAppointmentRequestDto
 import com.yehorsk.medicalplatformbackend.appointments.service.dto.request.UpdateAppointmentStatusRequestDto
 import com.yehorsk.medicalplatformbackend.appointments.service.dto.request.GetAppointmentsWithFilterDto
 import com.yehorsk.medicalplatformbackend.appointments.exceptions.InvalidAppointmentFilterException
@@ -40,12 +41,29 @@ class AppointmentController(
         duration = 1L,
         unit = TimeUnit.MINUTES
     )
-    fun createOrRescheduleAppointment(
-        @RequestBody @Valid request: CreateRescheduleAppointmentRequestDto
+    fun createAppointment(
+        @RequestBody @Valid request: CreateAppointmentRequestDto
     ): ApiResponseWithData<AppointmentResponseDto> {
         return ApiResponseWithData(
-            data = appointmentService.createOrRescheduleAppointment(request),
+            data = appointmentService.createAppointment(request),
             message = "Appointment created successfully"
+        )
+    }
+
+    @PostMapping("/{appointmentId}/reschedule")
+    @PreAuthorize("hasRole('ROLE_DOCTOR') or hasRole('ROLE_PATIENT')")
+    @IpRateLimit(
+        requests = 30,
+        duration = 1L,
+        unit = TimeUnit.MINUTES
+    )
+    fun rescheduleAppointment(
+        @PathVariable appointmentId: AppointmentId,
+        @RequestBody @Valid request: RescheduleAppointmentRequestDto
+    ): ApiResponseWithData<AppointmentResponseDto> {
+        return ApiResponseWithData(
+            data = appointmentService.rescheduleAppointment(appointmentId, request),
+            message = "Appointment rescheduled successfully"
         )
     }
 

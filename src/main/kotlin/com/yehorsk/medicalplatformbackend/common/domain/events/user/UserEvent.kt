@@ -42,4 +42,10 @@ sealed class UserEvent(
         val expiresInMinutes: Long,
         override val eventKey: String = UserEventConstants.USER_REQUEST_RESET_PASSWORD
     ): UserEvent(), MedConnectEvent
+
+    // IDs only; the listener loads the email address itself
+    data class PasswordChanged(
+        val userId: UserId,
+        override val eventKey: String = UserEventConstants.USER_PASSWORD_CHANGED
+    ): UserEvent(), MedConnectEvent
 }

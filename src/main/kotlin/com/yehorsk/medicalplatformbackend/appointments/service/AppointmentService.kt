@@ -20,7 +20,9 @@ import com.yehorsk.medicalplatformbackend.appointments.mappers.toAdminAppointmen
 import com.yehorsk.medicalplatformbackend.appointments.mappers.toDoctorAppointmentResponseDto
 import com.yehorsk.medicalplatformbackend.appointments.mappers.toInstantAtTime
 import com.yehorsk.medicalplatformbackend.appointments.mappers.toPatientAppointmentResponseDto
-import com.yehorsk.medicalplatformbackend.appointments.service.dto.request.CreateRescheduleAppointmentRequestDto
+import com.yehorsk.medicalplatformbackend.appointments.service.dto.request.CreateAppointmentRequestDto
+import com.yehorsk.medicalplatformbackend.appointments.service.dto.request.RescheduleAppointmentRequestDto
+import com.yehorsk.medicalplatformbackend.appointments.exceptions.InvalidAppointmentRequestException
 import com.yehorsk.medicalplatformbackend.appointments.service.dto.request.UpdateAppointmentStatusRequestDto
 import com.yehorsk.medicalplatformbackend.appointments.service.dto.response.AppointmentResponseDto
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
@@ -66,60 +68,19 @@ class AppointmentService(
 
     @Transactional
     @PreAuthorize("hasRole('ROLE_PATIENT')")
-    fun createOrRescheduleAppointment(request: CreateRescheduleAppointmentRequestDto): AppointmentResponseDto {
+    fun createAppointment(request: CreateAppointmentRequestDto): AppointmentResponseDto {
+        // Rescheduling moved to rescheduleAppointment; reject old clients instead of creating a second booking
+        if (request.appointmentId != null) {
+            throw InvalidAppointmentRequestException()
+        }
+
         val currentUser = currentUserProvider.getCurrentUserEntity()
         val doctor = doctorRepository.findDoctorEntityById(request.doctorId)
             ?: throw DoctorNotFoundException()
 
         val dateTime = request.date.toInstantAtTime(request.time)
-
-        if (dateTime <= Instant.now().plus(AppointmentConstants.BOOKING_BUFFER)) {
-            throw InvalidAppointmentDateTimeException()
-        }
-
+        validateFutureDateTime(dateTime)
         validateSlotIsWithinSchedule(request.doctorId, request.date, request.time)
-
-        if (request.appointmentId != null) {
-            val appointment = appointmentRepository.findById(request.appointmentId)
-                .orElseThrow { AppointmentNotFoundException() }
-
-            when(currentUser.role){
-                UserRole.PATIENT -> {
-                    if (appointment.patient.id != currentUser.id) {
-                        throw UnauthorizedException()
-                    }
-                }
-                UserRole.DOCTOR -> {
-                    if (appointment.doctor.id != currentUser.id) {
-                        throw UnauthorizedException()
-                    }
-                }
-                UserRole.ADMIN -> {}
-            }
-
-            if (appointment.status == AppointmentStatus.CANCELLED || appointment.status == AppointmentStatus.REJECTED) {
-                throw InvalidAppointmentStatusException()
-            }
-
-            val previousDoctor = appointment.doctor
-            val previousDateTime = appointment.dateTime
-
-            appointment.doctor = doctor.user!!
-            appointment.dateTime = dateTime
-            appointment.note = request.note
-            appointment.status = AppointmentStatus.PENDING
-            appointment.reminderSentAt = null
-
-            val saved = try {
-                appointmentRepository.saveAndFlush(appointment)
-            } catch (_: DataIntegrityViolationException) {
-                logger.warn("Slot already booked for doctorId={}, dateTime={}", request.doctorId, dateTime)
-                throw SlotAlreadyBookedException()
-            }
-
-            publishRescheduledEvents(saved, previousDoctor, previousDateTime)
-            return saved.toPatientAppointmentResponseDto()
-        }
 
         val newAppointment = AppointmentEntity(
             doctor = doctor.user!!,
@@ -146,6 +107,72 @@ class AppointmentService(
         )
 
         return newAppointment.toPatientAppointmentResponseDto()
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('ROLE_DOCTOR') or hasRole('ROLE_PATIENT')")
+    fun rescheduleAppointment(
+        appointmentId: AppointmentId,
+        request: RescheduleAppointmentRequestDto
+    ): AppointmentResponseDto {
+        val currentUser = currentUserProvider.getCurrentUserEntity()
+        val currentUserId = currentUser.id!!
+
+        val appointment = when (currentUser.role) {
+            UserRole.DOCTOR -> appointmentRepository.findByDoctorIdAndId(currentUserId, appointmentId)
+            UserRole.PATIENT -> appointmentRepository.findByPatientIdAndId(currentUserId, appointmentId)
+            UserRole.ADMIN -> null
+        } ?: throw AppointmentNotFoundException()
+
+        if (appointment.status != AppointmentStatus.PENDING && appointment.status != AppointmentStatus.CONFIRMED) {
+            throw InvalidAppointmentStatusException()
+        }
+
+        val dateTime = request.date.toInstantAtTime(request.time)
+        validateFutureDateTime(dateTime)
+
+        val doctorId = appointment.doctor.doctor?.id ?: throw DoctorNotFoundException()
+        validateSlotIsWithinSchedule(doctorId, request.date, request.time)
+
+        if (dateTime == appointment.dateTime) {
+            return appointment.toResponseFor(currentUser)
+        }
+
+        appointment.dateTime = dateTime
+        appointment.reminderSentAt = null
+        request.note?.let { appointment.note = it }
+        appointment.status = if (currentUser.role == UserRole.DOCTOR) {
+            AppointmentStatus.CONFIRMED
+        } else {
+            AppointmentStatus.PENDING
+        }
+
+        val saved = try {
+            appointmentRepository.saveAndFlush(appointment)
+        } catch (_: DataIntegrityViolationException) {
+            logger.warn("Slot already booked for doctorId={}, dateTime={}", doctorId, dateTime)
+            throw SlotAlreadyBookedException()
+        }
+
+        val event = if (currentUser.role == UserRole.DOCTOR) {
+            AppointmentEvent.RescheduledByDoctor(
+                appointmentId = saved.id!!,
+                dateTime = saved.dateTime,
+                patientId = saved.patient.id!!,
+                doctorName = saved.doctor.fullName()
+            )
+        } else {
+            AppointmentEvent.Rescheduled(
+                appointmentId = saved.id!!,
+                dateTime = saved.dateTime,
+                doctorId = saved.doctor.id!!,
+                patientName = saved.patient.fullName()
+            )
+        }
+        eventPublisher.publishAfterCommit(event)
+
+        logger.info("Appointment {} rescheduled by user {}", saved.id, currentUserId)
+        return saved.toResponseFor(currentUser)
     }
 
     @Transactional
@@ -300,43 +327,6 @@ class AppointmentService(
             }
     }
 
-    private fun publishRescheduledEvents(
-        appointment: AppointmentEntity,
-        previousDoctor: UserEntity,
-        previousDateTime: Instant
-    ) {
-        val patientName = appointment.patient.fullName()
-
-        if (previousDoctor.id == appointment.doctor.id) {
-            eventPublisher.publishAfterCommit(
-                AppointmentEvent.Rescheduled(
-                    appointmentId = appointment.id!!,
-                    dateTime = appointment.dateTime,
-                    doctorId = appointment.doctor.id!!,
-                    patientName = patientName
-                )
-            )
-            return
-        }
-
-        eventPublisher.publishAfterCommit(
-            AppointmentEvent.Cancelled(
-                appointmentId = appointment.id!!,
-                dateTime = previousDateTime,
-                recipientId = previousDoctor.id!!,
-                cancelledByName = patientName
-            )
-        )
-        eventPublisher.publishAfterCommit(
-            AppointmentEvent.Requested(
-                appointmentId = appointment.id!!,
-                dateTime = appointment.dateTime,
-                doctorId = appointment.doctor.id!!,
-                patientName = patientName
-            )
-        )
-    }
-
     private fun publishStatusChangedEvent(appointment: AppointmentEntity) {
         val appointmentId = appointment.id!!
         val patientId = appointment.patient.id!!
@@ -357,6 +347,22 @@ class AppointmentService(
     }
 
     private fun UserEntity.fullName() = "$firstName $lastName"
+
+    private fun AppointmentEntity.toResponseFor(currentUser: UserEntity): AppointmentResponseDto =
+        when (currentUser.role) {
+            UserRole.DOCTOR -> {
+                val med = getMedicalCardForDoctorView(patient.id!!, currentUser.id!!)
+                toDoctorAppointmentResponseDto(med)
+            }
+            UserRole.PATIENT -> toPatientAppointmentResponseDto()
+            UserRole.ADMIN -> toAdminAppointmentResponseDto()
+        }
+
+    private fun validateFutureDateTime(dateTime: Instant) {
+        if (dateTime <= Instant.now().plus(AppointmentConstants.BOOKING_BUFFER)) {
+            throw InvalidAppointmentDateTimeException()
+        }
+    }
 
     private fun getMedicalCardForDoctorView(patientId: com.yehorsk.medicalplatformbackend.common.domain.type.UserId, doctorId: com.yehorsk.medicalplatformbackend.common.domain.type.UserId): com.yehorsk.medicalplatformbackend.medical_card.database.entity.MedicalCardEntity? {
         val medicalCard = medicalCardRepository.findMedicalCardEntityByPatientId(patientId) ?: return null

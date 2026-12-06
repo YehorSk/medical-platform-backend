@@ -82,7 +82,14 @@ class AuthController(
     fun forgotPassword(
         @Valid @RequestBody request: GetResetTokenRequestDto
     ): ApiResponse {
-        return pwdResetService.requestReset(request)
+        // Per-email back-off on top of the IP limit; applies to every email, so it reveals nothing
+        emailRateLimiter.withRateLimit(
+            email = request.email,
+            actionKey = "password_reset"
+        ) {
+            pwdResetService.requestReset(request)
+        }
+        return ApiResponse(PasswordResetService.RESET_REQUESTED_MESSAGE)
     }
 
     @PostMapping("/verify-reset-code")

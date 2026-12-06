@@ -4,13 +4,11 @@ import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutc
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditFailureReason
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
-import com.yehorsk.medicalplatformbackend.common.service.MailService
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
 import com.yehorsk.medicalplatformbackend.auth.database.repository.RefreshTokenRepository
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
-import com.yehorsk.medicalplatformbackend.auth.exceptions.types.ExpiredResetCodeException
-import com.yehorsk.medicalplatformbackend.auth.exceptions.types.InvalidCredentialsException
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.InvalidResetCodeException
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.TooManyAttemptsException
 import com.yehorsk.medicalplatformbackend.auth.service.dto.request.GetResetTokenRequestDto
@@ -34,12 +32,23 @@ class PasswordResetService(
     private val refreshTokenRepository: RefreshTokenRepository,
     private val eventPublisher: EventPublisher,
     private val pushNotificationService: PushNotificationService,
-    private val authEventService: AuthEventService
+    private val authEventService: AuthEventService,
+    private val passwordPolicy: PasswordPolicy
     ) {
 
     companion object {
         private const val OTP_TTL_MINUTES = 10L
         private const val MAX_ATTEMPTS = 5
+
+        // Same message whether or not the email has an account
+        const val RESET_REQUESTED_MESSAGE = "If an account exists for this email, a reset code has been sent"
+
+        private fun codeKey(userId: UserId) = "reset:code:$userId"
+
+        // Keyed by email, not user id, so unknown emails are limited the same way and can't be told apart
+        private fun attemptsKey(email: String) = "reset:attempts:${normalize(email)}"
+
+        private fun normalize(email: String) = email.trim().lowercase()
     }
 
     private val secureRandom = SecureRandom()
@@ -47,16 +56,13 @@ class PasswordResetService(
     @Transactional
     fun requestReset(request: GetResetTokenRequestDto): ApiResponse{
         val user = userRepository.findByEmail(request.email)
-            ?: throw InvalidCredentialsException()
+            ?: return ApiResponse(message = RESET_REQUESTED_MESSAGE)
 
         val otp = (secureRandom.nextInt(900_000) + 100_000).toString()
         val hashedToken = passwordEncoder.encode(otp)
 
-        val codeKey = "reset:code:${user.id}"
-        val attemptsKey = "reset:attempts:${user.id}"
-
-        redisTemplate.opsForValue().set(codeKey, hashedToken!!, Duration.ofMinutes(OTP_TTL_MINUTES))
-        redisTemplate.delete(attemptsKey)
+        redisTemplate.opsForValue().set(codeKey(user.id!!), hashedToken!!, Duration.ofMinutes(OTP_TTL_MINUTES))
+        redisTemplate.delete(attemptsKey(request.email))
 
         eventPublisher.publish(
             event = UserEvent.RequestResetPassword(
@@ -70,59 +76,73 @@ class PasswordResetService(
 
         authEventService.record(user.id!!, AuditLogAction.PASSWORD_RESET_REQUESTED)
 
-        return ApiResponse(message = "A reset code has been sent to your email")
+        return ApiResponse(message = RESET_REQUESTED_MESSAGE)
     }
 
     @Transactional
     fun verifyCode(request: VerifyResetTokenRequestDto): ApiResponse{
-        val user = userRepository.findByEmail(request.email)
-            ?: throw InvalidCredentialsException()
-
-        checkResetCode(user.id!!, request.code)
+        checkResetCode(request.email, request.code)
         return ApiResponse(message = "Code verified")
     }
 
     @Transactional
     fun resetPassword(request: ResetPasswordRequestDto): ApiResponse{
-        val user = userRepository.findByEmail(request.email)
-            ?: throw InvalidCredentialsException()
+        val user = checkResetCode(request.email, request.code)
+        val userId = user.id!!
 
-        checkResetCode(user.id!!, request.code)
+        // Checked only after the code, so password errors can't be used to probe accounts
+        passwordPolicy.validate(request.password, user.email, user.firstName, user.lastName)
 
         user.hashedPassword = passwordEncoder.encode(request.password)!!
         userRepository.save(user)
-        refreshTokenRepository.deleteByUserId(user.id!!)
-        pushNotificationService.unregisterAllDevices(user.id!!)
+        refreshTokenRepository.deleteByUserId(userId)
+        pushNotificationService.unregisterAllDevices(userId)
 
-        redisTemplate.delete(listOf("reset:code:${user.id}", "reset:attempts:${user.id}"))
-        authEventService.record(user.id!!, AuditLogAction.PASSWORD_RESET)
+        clearResetState(userId, request.email)
+        authEventService.record(userId, AuditLogAction.PASSWORD_RESET)
+        eventPublisher.publishAfterCommit(UserEvent.PasswordChanged(userId = userId))
         return ApiResponse(message = "Password has been reset")
     }
 
-    // Shared by verifyCode and resetPassword so both count towards MAX_ATTEMPTS
-    private fun checkResetCode(userId: UserId, code: String) {
-        val codeKey = "reset:code:$userId"
-        val attemptsKey = "reset:attempts:$userId"
+    /** Removes any outstanding reset code and attempt counter, e.g. after the password was changed. */
+    fun clearResetState(userId: UserId, email: String) {
+        redisTemplate.delete(listOf(codeKey(userId), attemptsKey(email)))
+    }
 
-        val hashedToken = redisTemplate.opsForValue().get(codeKey)
-            ?: run {
-                recordCodeFailure(userId, AuditFailureReason.EXPIRED_RESET_CODE)
-                throw ExpiredResetCodeException()
-            }
-
+    /**
+     * Shared by verifyCode and resetPassword so both count towards MAX_ATTEMPTS.
+     * Every failure (unknown email, no code, wrong code) gives the same response; only real accounts are audited.
+     */
+    private fun checkResetCode(email: String, code: String): UserEntity {
+        val attemptsKey = attemptsKey(email)
         val attempts = redisTemplate.opsForValue().increment(attemptsKey) ?: 1
         redisTemplate.expire(attemptsKey, Duration.ofMinutes(OTP_TTL_MINUTES))
 
+        val user = userRepository.findByEmail(email)
+        val userId = user?.id
+
         if (attempts > MAX_ATTEMPTS) {
-            redisTemplate.delete(listOf(codeKey, attemptsKey))
-            recordCodeFailure(userId, AuditFailureReason.TOO_MANY_ATTEMPTS)
+            if (userId != null) {
+                redisTemplate.delete(codeKey(userId))
+                recordCodeFailure(userId, AuditFailureReason.TOO_MANY_ATTEMPTS)
+            }
             throw TooManyAttemptsException()
         }
+
+        if (user == null || userId == null) throw InvalidResetCodeException()
+
+        val hashedToken = redisTemplate.opsForValue().get(codeKey(userId))
+            ?: run {
+                recordCodeFailure(userId, AuditFailureReason.EXPIRED_RESET_CODE)
+                throw InvalidResetCodeException()
+            }
 
         if (!passwordEncoder.matches(code, hashedToken)) {
             recordCodeFailure(userId, AuditFailureReason.INVALID_RESET_CODE)
             throw InvalidResetCodeException()
         }
+
+        return user
     }
 
     private fun recordCodeFailure(userId: UserId, reason: AuditFailureReason) {
