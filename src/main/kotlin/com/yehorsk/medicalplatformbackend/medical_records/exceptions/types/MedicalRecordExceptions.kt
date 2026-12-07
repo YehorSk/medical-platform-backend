@@ -9,6 +9,9 @@ class MedicalRecordNotFoundException :
 class MedicalRecordAlreadyExistsException :
     AppException("MEDICAL_RECORD_ALREADY_EXISTS", HttpStatus.CONFLICT, "Medical record already exists for this appointment")
 
+class InvalidMedicalRecordFilterException(message: String) :
+    AppException("INVALID_MEDICAL_RECORD_FILTER", HttpStatus.BAD_REQUEST, message)
+
 class MedicalRecordAccessDeniedException :
     AppException("MEDICAL_RECORD_ACCESS_DENIED", HttpStatus.FORBIDDEN, "You do not have access to this medical record")
 

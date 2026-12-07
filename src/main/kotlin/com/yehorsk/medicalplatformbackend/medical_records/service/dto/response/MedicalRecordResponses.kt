@@ -13,7 +13,6 @@ import java.time.Instant
 data class MedicalRecordCreatedResponseDto(
     val id: MedicalRecordId,
     val message: String,
-    // Files start as PENDING_SCAN; poll GET /{id}/attachments for the scan result
     val attachments: List<AttachmentResponseDto> = emptyList()
 )
 
@@ -28,12 +27,22 @@ data class AttachmentResponseDto(
     val scannedAt: Instant?
 )
 
-// Not serialized: carries an open S3 stream from the service to the controller
 class AttachmentDownload(
     val filename: String,
     val contentType: String,
     val sizeBytes: Long,
     val content: InputStream
+)
+
+data class MedicalRecordSummaryDto(
+    val id: MedicalRecordId,
+    val title: String,
+    val type: MedicalRecordType,
+    val doctorId: UserId,
+    val doctorName: String,
+    val appointmentId: AppointmentId?,
+    val createdAt: Instant,
+    val attachmentCount: Int,
 )
 
 data class MedicalRecordDetailsResponseDto(
@@ -50,6 +59,5 @@ data class MedicalRecordDetailsResponseDto(
     val appointmentId: AppointmentId?,
     val createdAt: Instant,
     val updatedAt: Instant?,
-    // Each file's status: PENDING_SCAN, AVAILABLE, INFECTED, SCAN_FAILED or UPLOAD_FAILED
     val attachments: List<AttachmentResponseDto>,
 )

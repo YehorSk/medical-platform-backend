@@ -5,6 +5,7 @@ import com.yehorsk.medicalplatformbackend.common.domain.exceptions.toResponse
 import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.AttachmentNotAvailableException
 import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.AttachmentNotFoundException
 import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.InvalidAttachmentException
+import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.InvalidMedicalRecordFilterException
 import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.MedicalRecordAccessDeniedException
 import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.MedicalRecordAlreadyExistsException
 import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.MedicalRecordNotFoundException
@@ -25,6 +26,10 @@ class MedicalRecordExceptionHandler {
 
     @ExceptionHandler(MedicalRecordAlreadyExistsException::class)
     fun onMedicalRecordAlreadyExists(e: MedicalRecordAlreadyExistsException, request: HttpServletRequest) =
+        e.toResponse(request)
+
+    @ExceptionHandler(InvalidMedicalRecordFilterException::class)
+    fun onInvalidMedicalRecordFilter(e: InvalidMedicalRecordFilterException, request: HttpServletRequest) =
         e.toResponse(request)
 
     @ExceptionHandler(MedicalRecordAccessDeniedException::class)

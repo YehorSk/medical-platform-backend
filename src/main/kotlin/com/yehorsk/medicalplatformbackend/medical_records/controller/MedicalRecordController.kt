@@ -1,10 +1,15 @@
 package com.yehorsk.medicalplatformbackend.medical_records.controller
 
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordAttachmentId
+import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordId
+import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
+import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.MedicalRecordSummaryDto
 import com.yehorsk.medicalplatformbackend.medical_records.service.MedicalRecordAttachmentService
-import com.yehorsk.medicalplatformbackend.medical_records.service.dto.MedicalRecordService
+import com.yehorsk.medicalplatformbackend.medical_records.service.MedicalRecordService
+import com.yehorsk.medicalplatformbackend.common.api.config.IpRateLimit
 import com.yehorsk.medicalplatformbackend.medical_records.service.dto.request.CreateMedicalRecordRequestDto
+import com.yehorsk.medicalplatformbackend.medical_records.service.dto.request.GetMedicalRecordsWithFilterDto
 import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.AttachmentResponseDto
 import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.MedicalRecordCreatedResponseDto
 import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.MedicalRecordDetailsResponseDto
@@ -20,10 +25,12 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.TimeUnit
 
 @RestController
 @RequestMapping("/api/medical-records")
@@ -47,6 +54,39 @@ class MedicalRecordController(
         @RequestPart("files", required = false) files: List<MultipartFile>?
     ): MedicalRecordCreatedResponseDto {
         return medicalRecordService.createMedicalRecord(request, files.orEmpty())
+    }
+
+    @PostMapping("/my/search")
+    @PreAuthorize("hasRole('PATIENT')")
+    @IpRateLimit(
+        requests = 60,
+        duration = 1L,
+        unit = TimeUnit.MINUTES
+    )
+    fun searchMyMedicalRecords(
+        @RequestBody(required = false) request: GetMedicalRecordsWithFilterDto?,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "10") size: Int
+    ): PagedResponseDto<MedicalRecordSummaryDto> {
+        return medicalRecordService.getMyMedicalRecords(request ?: GetMedicalRecordsWithFilterDto(), page, size)
+    }
+
+    @PostMapping("/patient/{patientId}/search")
+    @PreAuthorize("hasRole('DOCTOR')")
+    @IpRateLimit(
+        requests = 60,
+        duration = 1L,
+        unit = TimeUnit.MINUTES
+    )
+    fun searchPatientMedicalRecords(
+        @PathVariable patientId: UserId,
+        @RequestBody(required = false) request: GetMedicalRecordsWithFilterDto?,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "10") size: Int
+    ): PagedResponseDto<MedicalRecordSummaryDto> {
+        return medicalRecordService.getPatientMedicalRecords(
+            patientId, request ?: GetMedicalRecordsWithFilterDto(), page, size
+        )
     }
 
     @GetMapping("/{recordId}")

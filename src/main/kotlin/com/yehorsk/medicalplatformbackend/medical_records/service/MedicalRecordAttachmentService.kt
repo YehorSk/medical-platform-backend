@@ -2,7 +2,9 @@ package com.yehorsk.medicalplatformbackend.medical_records.service
 
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogEntity
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
 import com.yehorsk.medicalplatformbackend.audit_logs.database.repository.AuditLogRepository
+import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.common.domain.events.attachment.AttachmentEvent
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordAttachmentId
@@ -35,7 +37,6 @@ import java.security.MessageDigest
 @ConfigurationProperties("medical-platform.attachments")
 data class AttachmentProperties(
     val maxFilesPerRecord: Int = 10,
-    // Checked against the type detected from the file's bytes, never the client's Content-Type header
     val allowedContentTypes: Set<String> = setOf(
         "application/pdf",
         "image/jpeg",
@@ -46,7 +47,6 @@ data class AttachmentProperties(
     ),
 )
 
-// A file that passed type validation, with the type detected from its contents
 class ValidatedFile(val file: MultipartFile, val contentType: String)
 
 @Service
@@ -54,6 +54,7 @@ class MedicalRecordAttachmentService(
     private val medicalRecordRepository: MedicalRecordRepository,
     private val attachmentRepository: MedicalRecordAttachmentRepository,
     private val auditLogRepository: AuditLogRepository,
+    private val auditLogService: AuditLogService,
     private val fileStorageService: FileStorageService,
     private val currentUserProvider: CurrentUserProvider,
     private val eventPublisher: EventPublisher,
@@ -75,7 +76,7 @@ class MedicalRecordAttachmentService(
             if (file.isEmpty) throw InvalidAttachmentException("File '${file.originalFilename}' is empty")
             val detected = file.inputStream.use { tika.detect(it, file.originalFilename) }
             if (detected !in props.allowedContentTypes) {
-                logger.warn("Rejected upload '{}': detected type {}", file.originalFilename, detected)
+                logger.warn("Rejected upload: detected type {}", detected)
                 throw UnsupportedAttachmentTypeException(detected)
             }
             ValidatedFile(file, detected)
@@ -110,10 +111,11 @@ class MedicalRecordAttachmentService(
                 fileStorageService.uploadToQuarantine(attachmentId, file, validated.contentType)
                 eventPublisher.publishAfterCommit(AttachmentEvent.Uploaded(attachmentId = attachmentId))
             } catch (e: Exception) {
-                logger.error("Failed to store attachment {} ('{}') for record {}", attachmentId, file.originalFilename, record.id, e)
+                logger.error("Failed to store attachment {} for record {}", attachmentId, record.id, e)
                 attachment.status = AttachmentStatus.UPLOAD_FAILED
             }
-            attachment.toDto()
+            // Only the record's author uploads files, so the author's view applies
+            attachment.toDto(includeVirusName = true)
         }
     }
 
@@ -139,8 +141,9 @@ class MedicalRecordAttachmentService(
                 medicalCardId = record.medicalCard.id!!,
                 medicalCard = record.medicalCard,
                 action = AuditLogAction.UPDATE,
+                // IDs only: original filenames may contain personal data
                 detail = "Added ${stored.size} attachment(s) to medical record $recordId: " +
-                        stored.joinToString { "${it.originalFilename} (${it.id})" }
+                        stored.joinToString { it.id.toString() }
             )
         )
 
@@ -151,13 +154,25 @@ class MedicalRecordAttachmentService(
     @Transactional(readOnly = true)
     fun getAttachments(recordId: MedicalRecordId): List<AttachmentResponseDto> {
         val record = medicalRecordRepository.findById(recordId).orElseThrow { MedicalRecordNotFoundException() }
-        checkCanView(currentUserProvider.getCurrentUserEntity(), record)
-        return getAttachmentDtos(recordId)
+        val currentUser = currentUserProvider.getCurrentUserEntity()
+        checkCanView(currentUser, record)
+        return getAttachmentDtos(record, currentUser)
     }
 
     // No access check: callers must have checked access to the record already
-    fun getAttachmentDtos(recordId: MedicalRecordId): List<AttachmentResponseDto> =
-        attachmentRepository.findAllByMedicalRecordIdOrderByCreatedAtAsc(recordId).map { it.toDto() }
+    fun getAttachmentDtos(record: MedicalRecordEntity, viewer: UserEntity): List<AttachmentResponseDto> {
+        // Scan details are for the author, who has to re-upload; other viewers only see the status
+        val isAuthor = record.doctor.id == viewer.id
+        return attachmentRepository.findAllByMedicalRecordIdOrderByCreatedAtAsc(record.id!!)
+            .map { it.toDto(includeVirusName = isAuthor) }
+    }
+
+    // No access check: callers must have checked access to the records already
+    fun countAttachments(recordIds: Collection<MedicalRecordId>): Map<MedicalRecordId, Int> {
+        if (recordIds.isEmpty()) return emptyMap()
+        return attachmentRepository.countByMedicalRecordIds(recordIds)
+            .associate { (id, count) -> id as MedicalRecordId to (count as Long).toInt() }
+    }
 
     @Transactional(readOnly = true)
     fun downloadAttachment(recordId: MedicalRecordId, attachmentId: MedicalRecordAttachmentId): AttachmentDownload {
@@ -180,9 +195,18 @@ class MedicalRecordAttachmentService(
         )
     }
 
-    // Author doctor, the patient who owns the card, or a doctor with APPROVED access to the patient's card
+    /**
+     * Author doctor, the patient who owns the card, or a doctor with APPROVED access to the patient's card.
+     * A denied attempt is audited and answered like a missing record, so callers can't probe which records exist.
+     */
     fun checkCanView(user: UserEntity, record: MedicalRecordEntity) {
-        if (!record.canBeViewedBy(user.id!!)) throw MedicalRecordAccessDeniedException()
+        if (!record.canBeViewedBy(user.id!!)) {
+            auditLogService.record(
+                user, record.medicalCard, AuditLogAction.READ, AuditLogOutcome.DENIED,
+                "Attempted to access medical record ${record.id} without access"
+            )
+            throw MedicalRecordNotFoundException()
+        }
     }
 
     // Failed files don't count towards the limit, so the doctor can always re-upload them
@@ -210,13 +234,13 @@ class MedicalRecordAttachmentService(
         return cleaned.ifBlank { "file" }
     }
 
-    private fun MedicalRecordAttachmentEntity.toDto() = AttachmentResponseDto(
+    private fun MedicalRecordAttachmentEntity.toDto(includeVirusName: Boolean) = AttachmentResponseDto(
         id = id!!,
         originalFilename = originalFilename,
         contentType = contentType,
         sizeBytes = sizeBytes,
         status = status,
-        virusName = virusName,
+        virusName = if (includeVirusName) virusName else null,
         createdAt = createdAt,
         scannedAt = scannedAt,
     )
