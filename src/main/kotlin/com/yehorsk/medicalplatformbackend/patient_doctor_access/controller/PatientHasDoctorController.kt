@@ -12,7 +12,12 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.dto.request.UserOrResIdRequest
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.dto.request.RelationIdRequest
-import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.dto.response.PatientHasDoctorWithoutDoctorResponse
+import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
+import com.yehorsk.medicalplatformbackend.common.api.config.IpRateLimit
+import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.dto.request.GetMyPatientsWithFilterDto
+import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.dto.response.MyPatientSummaryDto
+import org.springframework.web.bind.annotation.RequestParam
+import java.util.concurrent.TimeUnit
 
 @RestController
 @RequestMapping("/api/patient-doctor-access")
@@ -101,13 +106,19 @@ class PatientHasDoctorController(
         )
     }
 
-    @GetMapping("/my-patients")
+    @PostMapping("/my-patients/search")
     @PreAuthorize("hasRole('ROLE_DOCTOR')")
-    fun getMyPatients(): ApiResponseWithData<List<PatientHasDoctorWithoutDoctorResponse>> {
-        return ApiResponseWithData(
-            data = service.getMyPatients(),
-            message = "Your patients retrieved successfully"
-        )
+    @IpRateLimit(
+        requests = 60,
+        duration = 1L,
+        unit = TimeUnit.MINUTES
+    )
+    fun searchMyPatients(
+        @RequestBody(required = false) request: GetMyPatientsWithFilterDto?,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "10") size: Int
+    ): PagedResponseDto<MyPatientSummaryDto> {
+        return service.searchMyPatients(request ?: GetMyPatientsWithFilterDto(), page, size)
     }
 
 }

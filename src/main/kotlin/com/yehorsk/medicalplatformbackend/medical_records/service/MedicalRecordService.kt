@@ -193,7 +193,6 @@ class MedicalRecordService(
             it.doctor.id == doctorId && it.status == AccessStatus.APPROVED
         }
 
-        // Decided before filtering, so a filter that matches nothing isn't mistaken for missing access
         if (!hasApprovedAccess && !medicalRecordRepository.existsByMedicalCardIdAndDoctorId(medicalCardId, doctorId)) {
             auditLogService.record(
                 doctor, medicalCard, AuditLogAction.READ, AuditLogOutcome.DENIED,
@@ -204,7 +203,6 @@ class MedicalRecordService(
 
         val accessRestrictions = buildList {
             add(MedicalRecordSpecification.inMedicalCard(medicalCardId))
-            // Without approved access only the doctor's own records; a doctorId filter can't widen this
             if (!hasApprovedAccess) add(MedicalRecordSpecification.hasDoctor(doctorId)!!)
         }
         val spec = MedicalRecordSpecification.buildDynamicSpecification(request, accessRestrictions)

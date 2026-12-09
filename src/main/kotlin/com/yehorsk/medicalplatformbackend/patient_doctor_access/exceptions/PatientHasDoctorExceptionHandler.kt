@@ -6,6 +6,7 @@ import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.PatientNotFoundException
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.RelationDoesNotExistException
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.DoctorNotFoundException
+import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.InvalidPatientFilterException
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -31,6 +32,10 @@ class PatientHasDoctorExceptionHandler {
 
     @ExceptionHandler(DoctorNotFoundException::class)
     fun onDoctorNotFound(e: DoctorNotFoundException, request: HttpServletRequest) =
+        e.toResponse(request)
+
+    @ExceptionHandler(InvalidPatientFilterException::class)
+    fun onInvalidPatientFilter(e: InvalidPatientFilterException, request: HttpServletRequest) =
         e.toResponse(request)
 
 }

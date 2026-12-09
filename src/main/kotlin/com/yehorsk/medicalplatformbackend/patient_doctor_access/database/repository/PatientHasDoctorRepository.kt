@@ -3,13 +3,29 @@ package com.yehorsk.medicalplatformbackend.patient_doctor_access.database.reposi
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalCardId
 import com.yehorsk.medicalplatformbackend.common.domain.type.PatientHasDoctorId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
-import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.AccessStatus
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.PatientHasDoctorEntity
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
+import org.springframework.data.domain.Sort
+import org.springframework.data.jpa.domain.Specification
+import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 
-interface PatientHasDoctorRepository: JpaRepository<PatientHasDoctorEntity, PatientHasDoctorId> {
+// List queries go through Specifications (see PatientHasDoctorSpecification); only single-relation lookups live here
+interface PatientHasDoctorRepository:
+    JpaRepository<PatientHasDoctorEntity, PatientHasDoctorId>,
+    JpaSpecificationExecutor<PatientHasDoctorEntity> {
+
+    // Card and patient are loaded with the page because every list item shows the patient's name
+    @EntityGraph(attributePaths = ["medicalCard", "medicalCard.patient"])
+    override fun findAll(spec: Specification<PatientHasDoctorEntity>, pageable: Pageable): Page<PatientHasDoctorEntity>
+
+    // Request lists show the card, its patient and the doctor for every item
+    @EntityGraph(attributePaths = ["medicalCard", "medicalCard.patient", "doctor"])
+    override fun findAll(spec: Specification<PatientHasDoctorEntity>, sort: Sort): List<PatientHasDoctorEntity>
 
     @Query(
         """
@@ -24,19 +40,6 @@ interface PatientHasDoctorRepository: JpaRepository<PatientHasDoctorEntity, Pati
         @Param("patientId") patientId: UserId,
         @Param("doctorId") doctorId: UserId
     ): Boolean
-
-    @Query(
-        """
-    SELECT phd
-    FROM PatientHasDoctorEntity phd
-    WHERE phd.medicalCard.patient.id = :patientId
-      AND phd.status = :status
-    """
-    )
-    fun findAllRelationWithStatus(
-        @Param("patientId") patientId: UserId,
-        @Param("status") status: AccessStatus
-    ): List<PatientHasDoctorEntity>
 
     @Query(
         """
@@ -78,27 +81,9 @@ interface PatientHasDoctorRepository: JpaRepository<PatientHasDoctorEntity, Pati
         @Param("patientHasDoctorId") patientHasDoctorId: PatientHasDoctorId
     ): PatientHasDoctorEntity?
 
-    fun findAllByStatusAndDoctorId(
-        status: AccessStatus,
-        userId: UserId
-    ): List<PatientHasDoctorEntity>
-
-    fun findAllByMedicalCardId(
-        medicalCardId: MedicalCardId
-    ): List<PatientHasDoctorEntity>
-
-    fun findAllByDoctorId(
-        userId: UserId
-    ): List<PatientHasDoctorEntity>
-
     fun existsByMedicalCardIdAndDoctorId(
         medicalCardId: MedicalCardId,
         doctorId: UserId
     ): Boolean
-
-    fun findAllByDoctorIdAndStatus(
-        doctorId: UserId,
-        status: AccessStatus
-    ): List<PatientHasDoctorEntity>
 
 }

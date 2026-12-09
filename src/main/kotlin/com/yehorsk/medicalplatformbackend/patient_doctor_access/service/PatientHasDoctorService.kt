@@ -24,11 +24,19 @@ import com.yehorsk.medicalplatformbackend.doctor.mappers.toPatientHasDoctorRespo
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.PatientHasDoctorResponseDto
 import com.yehorsk.medicalplatformbackend.medical_card.database.repository.MedicalCardRepository
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.AccessAlreadyRejectedException
-import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.dto.response.PatientHasDoctorWithoutDoctorResponse
-import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.mappers.toPatientHasDoctorWithoutDoctorResponse
-import com.yehorsk.medicalplatformbackend.user.service.UserService
+import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
+import com.yehorsk.medicalplatformbackend.medical_card.database.entity.BloodType
+import com.yehorsk.medicalplatformbackend.medical_card.database.entity.Gender
+import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.repository.specification.PatientHasDoctorSpecification
+import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.InvalidPatientFilterException
+import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.dto.request.GetMyPatientsWithFilterDto
+import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.dto.response.MyPatientSummaryDto
+import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.mappers.toMyPatientSummaryDto
 import jakarta.transaction.Transactional
 import org.slf4j.LoggerFactory
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
+import org.springframework.data.jpa.domain.Specification
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.stereotype.Service
 
@@ -42,7 +50,7 @@ class PatientHasDoctorService(
     private val applicationEventPublisher: ApplicationEventPublisher
 ) {
 
-    private val logger = LoggerFactory.getLogger(UserService::class.java)
+    private val logger = LoggerFactory.getLogger(PatientHasDoctorService::class.java)
 
     @Transactional
     @PreAuthorize("hasRole('ROLE_PATIENT')")
@@ -185,55 +193,99 @@ class PatientHasDoctorService(
         return relation.toPatientHasDoctorResponseDto()
     }
 
+    @Transactional
     @PreAuthorize("hasRole('ROLE_DOCTOR')")
     fun getPendingRequestsForDoctor(): List<PatientHasDoctorResponse>{
         val doctorId = currentUserProvider.getCurrentUserId()
-
-        return repository.findAllByDoctorIdAndStatus(
-            doctorId = doctorId,
-            status = AccessStatus.PENDING
-        ).map { it.toPatientHasDoctorResponse() }
+        return findRelations(
+            PatientHasDoctorSpecification.hasDoctor(doctorId)
+                .and(PatientHasDoctorSpecification.hasStatus(AccessStatus.PENDING))
+        )
     }
 
+    @Transactional
     @PreAuthorize("hasRole('ROLE_DOCTOR') or hasRole('ROLE_PATIENT')")
     fun getAllRequests(): List<PatientHasDoctorResponse>{
         val user = currentUserProvider.getCurrentUserEntity()
-        return when (user.role) {
-            UserRole.DOCTOR -> {
-                repository.findAllByDoctorId(user.id!!)
-            }
-            UserRole.PATIENT -> {
-                repository.findAllByMedicalCardId(user.id!!)
-            }
+        val spec = when (user.role) {
+            UserRole.DOCTOR -> PatientHasDoctorSpecification.hasDoctor(user.id!!)
+            UserRole.PATIENT -> PatientHasDoctorSpecification.hasPatient(user.id!!)
             else -> throw AccessDeniedException()
-        }.map { it.toPatientHasDoctorResponse() }
+        }
+        return findRelations(spec)
     }
 
+    @Transactional
     @PreAuthorize("hasRole('ROLE_PATIENT')")
     fun getMyDoctors(): List<PatientHasDoctorResponse>{
         val patientId = currentUserProvider.getCurrentUserId()
-        return repository.findAllRelationWithStatus(
-            patientId = patientId,
-            status = AccessStatus.APPROVED
-        ).map { it.toPatientHasDoctorResponse() }
+        return findRelations(
+            PatientHasDoctorSpecification.hasPatient(patientId)
+                .and(PatientHasDoctorSpecification.hasStatus(AccessStatus.APPROVED))
+        )
     }
 
+    @Transactional
     @PreAuthorize("hasRole('ROLE_PATIENT')")
     fun getPendingDoctors(): List<PatientHasDoctorResponse>{
         val patientId = currentUserProvider.getCurrentUserId()
-        return repository.findAllRelationWithStatus(
-            patientId = patientId,
-            status = AccessStatus.PENDING
-        ).map { it.toPatientHasDoctorResponse() }
+        return findRelations(
+            PatientHasDoctorSpecification.hasPatient(patientId)
+                .and(PatientHasDoctorSpecification.hasStatus(AccessStatus.PENDING))
+        )
     }
 
+    // Newest relations first, so the order is stable between calls
+    private fun findRelations(spec: Specification<PatientHasDoctorEntity>): List<PatientHasDoctorResponse> =
+        repository.findAll(spec, Sort.by(Sort.Direction.DESC, "createdAt"))
+            .map { it.toPatientHasDoctorResponse() }
+
+    @Transactional
     @PreAuthorize("hasRole('ROLE_DOCTOR')")
-    fun getMyPatients(): List<PatientHasDoctorWithoutDoctorResponse>{
+    fun searchMyPatients(
+        request: GetMyPatientsWithFilterDto,
+        page: Int,
+        size: Int
+    ): PagedResponseDto<MyPatientSummaryDto> {
+        validateFilter(request)
         val doctorId = currentUserProvider.getCurrentUserId()
-        return repository.findAllByDoctorIdAndStatus(
-            doctorId = doctorId,
-            status = AccessStatus.APPROVED
-        ).map { it.toPatientHasDoctorWithoutDoctorResponse() }
+
+        val spec = PatientHasDoctorSpecification.buildDynamicSpecification(request, doctorId)
+        val pageRequest = PageRequest.of(
+            page.coerceAtLeast(0),
+            size.coerceIn(1, MAX_PAGE_SIZE),
+            Sort.by(request.sortDirection, "medicalCard.patient.lastName", "medicalCard.patient.firstName")
+        )
+        val result = repository.findAll(spec, pageRequest)
+
+        return PagedResponseDto(
+            content = result.content.map { it.toMyPatientSummaryDto() },
+            page = result.number,
+            size = result.size,
+            hasNext = result.hasNext(),
+            totalElements = result.totalElements,
+            totalPages = result.totalPages
+        )
+    }
+
+    private fun validateFilter(request: GetMyPatientsWithFilterDto) {
+        if (request.search != null && request.search.length > MAX_SEARCH_LENGTH) {
+            throw InvalidPatientFilterException("Search text must be at most $MAX_SEARCH_LENGTH characters")
+        }
+        if (request.genders != null && request.genders.size > Gender.entries.size) {
+            throw InvalidPatientFilterException("Too many genders")
+        }
+        if (request.bloodTypes != null && request.bloodTypes.size > BloodType.entries.size) {
+            throw InvalidPatientFilterException("Too many blood types")
+        }
+        if (request.bornFrom != null && request.bornTo != null && request.bornFrom.isAfter(request.bornTo)) {
+            throw InvalidPatientFilterException("'bornFrom' must not be after 'bornTo'")
+        }
+    }
+
+    private companion object {
+        const val MAX_PAGE_SIZE = 50
+        const val MAX_SEARCH_LENGTH = 100
     }
 
 }

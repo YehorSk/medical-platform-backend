@@ -9,3 +9,5 @@ class AccessAlreadyRejectedException : AppException("RELATION_ALREADY_REJECTED",
 class RelationDoesNotExistException : AppException("RELATION_NOT_EXIST", HttpStatus.NOT_FOUND, "Relation does not exist")
 class PatientNotFoundException : AppException("PATIENT_NOT_FOUND", HttpStatus.NOT_FOUND, "Patient not found")
 class DoctorNotFoundException : AppException("DOCTOR_NOT_FOUND", HttpStatus.NOT_FOUND, "Doctor not found")
+class InvalidPatientFilterException(message: String) :
+    AppException("INVALID_PATIENT_FILTER", HttpStatus.BAD_REQUEST, message)
