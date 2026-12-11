@@ -13,10 +13,7 @@ sealed class AuditLogEvent(
 
     data class MedicalCardAccessed(
         val patientId: UserId,
-        val patientEmail: String,
         val doctorId: UserId,
-        val doctorUsername: String,
-        val patientUsername: String,
         override val eventKey: String = AuditLogEventConstants.AUDIT_LOG_MEDICAL_CARD_ACCESSED
     ) : AuditLogEvent(), MedConnectEvent
 }

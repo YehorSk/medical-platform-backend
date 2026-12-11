@@ -92,7 +92,6 @@ class MedicalRecordService(
                 throw PatientNotFoundException()
             }
 
-        // Writing needs APPROVED access too; answered like a missing appointment
         if (!medicalCard.isApprovedFor(currentUser.id!!)) {
             auditLogService.record(
                 currentUser, medicalCard, AuditLogAction.CREATE, AuditLogOutcome.DENIED,

@@ -6,7 +6,6 @@ import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
 import com.yehorsk.medicalplatformbackend.common.domain.events.audit.AuditLogEvent
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
-import com.yehorsk.medicalplatformbackend.common.exceptions.types.AccessDeniedException
 import com.yehorsk.medicalplatformbackend.common.infra.EventPublisher
 import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.medical_card.database.repository.MedicalCardRepository
@@ -29,15 +28,11 @@ class MedicalCardService(
     private val eventPublisher: EventPublisher
 ) {
 
-    /**
-     * Any signed-in user may call this; every attempt on an existing card is audited.
-     * Only a doctor with APPROVED access gets the card, everyone else gets 403 and a DENIED entry.
-     */
     @Transactional
     @PreAuthorize("isAuthenticated()")
     fun getMedicalCardByPatientId(patientId: UserId): MedicalCardResponseDto {
         val user = currentUserProvider.getCurrentUserEntity()
-        val userId = user.id ?: throw AccessDeniedException()
+        val userId = user.id ?: throw PatientNotFoundException()
         val medicalCard = medicalCardRepository.findMedicalCardEntityByPatientId(patientId)
             ?: throw PatientNotFoundException()
 
@@ -46,7 +41,7 @@ class MedicalCardService(
                 user, medicalCard, AuditLogAction.READ, AuditLogOutcome.DENIED,
                 "User with role ${user.role} attempted to access patient medical card"
             )
-            throw AccessDeniedException()
+            throw PatientNotFoundException()
         }
 
         val access = medicalCard.doctors.firstOrNull { it.doctor.id == userId }
@@ -56,7 +51,7 @@ class MedicalCardService(
                 user, medicalCard, AuditLogAction.READ, AuditLogOutcome.DENIED,
                 "Doctor attempted to access patient medical card without approved access ($reason)"
             )
-            throw AccessDeniedException()
+            throw PatientNotFoundException()
         }
 
         auditLogService.record(
@@ -64,17 +59,10 @@ class MedicalCardService(
             "Doctor accessed patient medical card"
         )
 
-        val patient = medicalCard.patient ?: throw PatientNotFoundException()
-        val doctorUsername = "${user.firstName} ${user.lastName}".trim()
-        val patientUsername = "${patient.firstName} ${patient.lastName}".trim()
-
-        eventPublisher.publish(
+        eventPublisher.publishAfterCommit(
             AuditLogEvent.MedicalCardAccessed(
-                patientId = patient.id ?: throw PatientNotFoundException(),
-                patientEmail = patient.email,
-                doctorId = userId,
-                doctorUsername = doctorUsername,
-                patientUsername = patientUsername
+                patientId = patientId,
+                doctorId = userId
             )
         )
 

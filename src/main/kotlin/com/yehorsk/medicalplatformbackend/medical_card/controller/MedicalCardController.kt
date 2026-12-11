@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.medical_card.controller
 
+import com.yehorsk.medicalplatformbackend.common.api.config.IpRateLimit
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
 import com.yehorsk.medicalplatformbackend.medical_card.service.MedicalCardService
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import java.util.concurrent.TimeUnit
 
 @RestController
 @RequestMapping("/api/medical-cards")
@@ -22,6 +24,11 @@ class MedicalCardController(
 
     @GetMapping("/{patientId}")
     @PreAuthorize("isAuthenticated()")
+    @IpRateLimit(
+        requests = 60,
+        duration = 1L,
+        unit = TimeUnit.MINUTES
+    )
     fun getByPatientId(@PathVariable patientId: UserId): ApiResponseWithData<MedicalCardResponseDto> {
         val data = medicalCardService.getMedicalCardByPatientId(patientId)
         return ApiResponseWithData(data)

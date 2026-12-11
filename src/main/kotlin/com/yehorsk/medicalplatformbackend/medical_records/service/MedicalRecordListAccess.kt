@@ -18,7 +18,6 @@ import org.springframework.stereotype.Component
 internal fun UserEntity.displayName(): String =
     listOfNotNull(title, firstName, lastName).filter { it.isNotBlank() }.joinToString(" ")
 
-// Whose card the caller may list: their own (patient) or one they have APPROVED access to (doctor)
 class RecordListAccess(
     val user: UserEntity,
     val medicalCard: MedicalCardEntity,
@@ -50,7 +49,6 @@ class MedicalRecordListAccess(
     private fun forPatient(patient: UserEntity, patientId: UserId?, what: String): RecordListAccess {
         val ownId = patient.id!!
         if (patientId != null && patientId != ownId) {
-            // Written to the other card's log, so its owner sees the attempt
             medicalCardRepository.findMedicalCardEntityByPatientId(patientId)?.let { otherCard ->
                 auditLogService.record(
                     patient, otherCard, AuditLogAction.READ, AuditLogOutcome.DENIED,
@@ -64,7 +62,6 @@ class MedicalRecordListAccess(
         return RecordListAccess(patient, medicalCard)
     }
 
-    // APPROVED access or nothing, even for records the doctor wrote; denied looks like a missing patient
     private fun forDoctor(doctor: UserEntity, patientId: UserId, what: String): RecordListAccess {
         val medicalCard = medicalCardRepository.findMedicalCardEntityByPatientId(patientId)
             ?: throw PatientNotFoundException()

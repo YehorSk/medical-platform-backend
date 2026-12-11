@@ -57,7 +57,6 @@ class MedicalRecordController(
         return medicalRecordService.createMedicalRecord(request, files.orEmpty())
     }
 
-    // Patient: own records, patientId omitted. Doctor: patientId in the body is required
     @PostMapping("/search")
     @PreAuthorize("hasAnyRole('PATIENT', 'DOCTOR')")
     @IpRateLimit(
