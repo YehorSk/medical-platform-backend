@@ -4,6 +4,7 @@ import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordAttach
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordId
 import com.yehorsk.medicalplatformbackend.common.domain.type.AppointmentId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
+import com.yehorsk.medicalplatformbackend.medical_records.database.entity.AttachmentKind
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.AttachmentStatus
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.BodyPartSelection
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordType
@@ -43,6 +44,23 @@ data class MedicalRecordSummaryDto(
     val appointmentId: AppointmentId?,
     val createdAt: Instant,
     val attachmentCount: Int,
+)
+
+
+data class PatientAttachmentDto(
+    val id: MedicalRecordAttachmentId,
+    val originalFilename: String,
+    val contentType: String,
+    val kind: AttachmentKind?,
+    val sizeBytes: Long,
+    val status: AttachmentStatus,
+    val createdAt: Instant,
+    val recordId: MedicalRecordId,
+    val recordTitle: String,
+    val recordType: MedicalRecordType,
+    val recordCreatedAt: Instant,
+    val doctorId: UserId,
+    val doctorName: String,
 )
 
 data class MedicalRecordDetailsResponseDto(

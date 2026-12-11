@@ -1,9 +1,7 @@
 package com.yehorsk.medicalplatformbackend.medical_records.database.repository
 
 import com.yehorsk.medicalplatformbackend.common.domain.type.AppointmentId
-import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalCardId
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordId
-import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordEntity
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -19,8 +17,6 @@ interface MedicalRecordRepository :
     JpaSpecificationExecutor<MedicalRecordEntity> {
 
     fun existsByAppointmentId(appointmentId: AppointmentId): Boolean
-
-    fun existsByMedicalCardIdAndDoctorId(medicalCardId: MedicalCardId, doctorId: UserId): Boolean
 
     // Doctor is loaded with the page because every list item shows the author's name
     @EntityGraph(attributePaths = ["doctor"])

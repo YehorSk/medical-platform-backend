@@ -86,4 +86,25 @@ interface PatientHasDoctorRepository:
         doctorId: UserId
     ): Boolean
 
+    // Patients this doctor currently has APPROVED access to; one query for a whole conversation list
+    @Query(
+        """
+    SELECT phd.medicalCard.patient.id
+    FROM PatientHasDoctorEntity phd
+    WHERE phd.doctor.id = :doctorId
+      AND phd.status = 'APPROVED'
+    """
+    )
+    fun findApprovedPatientIds(@Param("doctorId") doctorId: UserId): List<UserId>
+
+    // Doctors with APPROVED access to this patient's card
+    @Query(
+        """
+    SELECT phd.doctor.id
+    FROM PatientHasDoctorEntity phd
+    WHERE phd.medicalCard.patient.id = :patientId
+      AND phd.status = 'APPROVED'
+    """
+    )
+    fun findApprovedDoctorIds(@Param("patientId") patientId: UserId): List<UserId>
 }

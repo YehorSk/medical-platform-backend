@@ -12,7 +12,15 @@ import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordId
 import com.yehorsk.medicalplatformbackend.common.infra.EventPublisher
 import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.common.service.FileStorageService
+import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
+import org.springframework.data.domain.Sort
+import com.yehorsk.medicalplatformbackend.medical_records.database.entity.AttachmentKind
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.AttachmentStatus
+import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordType
+import com.yehorsk.medicalplatformbackend.medical_records.database.repository.specification.MedicalRecordAttachmentSpecification
+import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.InvalidMedicalRecordFilterException
+import com.yehorsk.medicalplatformbackend.medical_records.service.dto.request.GetAttachmentsWithFilterDto
+import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.PatientAttachmentDto
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordAttachmentEntity
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordEntity
 import com.yehorsk.medicalplatformbackend.medical_records.database.repository.MedicalRecordAttachmentRepository
@@ -20,7 +28,6 @@ import com.yehorsk.medicalplatformbackend.medical_records.database.repository.Me
 import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.AttachmentNotAvailableException
 import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.AttachmentNotFoundException
 import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.InvalidAttachmentException
-import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.MedicalRecordAccessDeniedException
 import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.MedicalRecordNotFoundException
 import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.UnsupportedAttachmentTypeException
 import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.AttachmentDownload
@@ -59,6 +66,7 @@ class MedicalRecordAttachmentService(
     private val currentUserProvider: CurrentUserProvider,
     private val eventPublisher: EventPublisher,
     private val props: AttachmentProperties,
+    private val listAccess: MedicalRecordListAccess,
 ) {
 
     private val logger = LoggerFactory.getLogger(javaClass)
@@ -113,7 +121,14 @@ class MedicalRecordAttachmentService(
     fun addAttachments(recordId: MedicalRecordId, files: List<MultipartFile>): List<AttachmentResponseDto> {
         val currentUser = currentUserProvider.getCurrentUserEntity()
         val record = medicalRecordRepository.findById(recordId).orElseThrow { MedicalRecordNotFoundException() }
-        if (record.doctor.id != currentUser.id) throw MedicalRecordAccessDeniedException()
+        // Only the author, and only while they have APPROVED access; denied looks like a missing record
+        if (record.doctor.id != currentUser.id || !record.medicalCard.isApprovedFor(currentUser.id!!)) {
+            auditLogService.record(
+                currentUser, record.medicalCard, AuditLogAction.UPDATE, AuditLogOutcome.DENIED,
+                "Attempted to add attachments to medical record $recordId without access"
+            )
+            throw MedicalRecordNotFoundException()
+        }
         if (files.isEmpty()) throw InvalidAttachmentException("No files provided")
 
         val validated = validateFiles(files, alreadyAttached = countActiveAttachments(recordId))
@@ -149,6 +164,73 @@ class MedicalRecordAttachmentService(
             .map { it.toDto(includeVirusName = isAuthor) }
     }
 
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('ROLE_PATIENT', 'ROLE_DOCTOR')")
+    fun searchAttachments(
+        request: GetAttachmentsWithFilterDto,
+        page: Int,
+        size: Int
+    ): PagedResponseDto<PatientAttachmentDto> {
+        validateFilter(request)
+        val access = listAccess.forCurrentUser(request.patientId, "attachments")
+
+        val accessRestrictions = listOf(MedicalRecordAttachmentSpecification.inMedicalCard(access.medicalCard.id!!))
+        val spec = MedicalRecordAttachmentSpecification.buildDynamicSpecification(request, accessRestrictions)
+        val result = attachmentRepository.findAll(
+            spec, MedicalRecordListAccess.pageRequest(page, size, request.sortDirection)
+        )
+
+        auditLogService.record(
+            access.user, access.medicalCard, AuditLogAction.READ, AuditLogOutcome.SUCCESS,
+            access.listedDetail("attachments") + MedicalRecordListAccess.filterNote(
+                filtered = request.copy(patientId = null, sortDirection = Sort.Direction.DESC) !=
+                        GetAttachmentsWithFilterDto()
+            )
+        )
+
+        return PagedResponseDto(
+            content = result.content.map { attachment ->
+                val record = attachment.medicalRecord
+                PatientAttachmentDto(
+                    id = attachment.id!!,
+                    originalFilename = attachment.originalFilename,
+                    contentType = attachment.contentType,
+                    kind = AttachmentKind.of(attachment.contentType),
+                    sizeBytes = attachment.sizeBytes,
+                    status = attachment.status,
+                    createdAt = attachment.createdAt,
+                    recordId = record.id!!,
+                    recordTitle = record.title,
+                    recordType = record.type,
+                    recordCreatedAt = record.createdAt,
+                    doctorId = record.doctor.id!!,
+                    doctorName = record.doctor.displayName(),
+                )
+            },
+            page = result.number,
+            size = result.size,
+            hasNext = result.hasNext(),
+            totalElements = result.totalElements,
+            totalPages = result.totalPages
+        )
+    }
+
+    private fun validateFilter(request: GetAttachmentsWithFilterDto) {
+        val maxSearch = MedicalRecordListAccess.MAX_SEARCH_LENGTH
+        if (request.search != null && request.search.length > maxSearch) {
+            throw InvalidMedicalRecordFilterException("Search text must be at most $maxSearch characters")
+        }
+        if ((request.recordTypes?.size ?: 0) > MedicalRecordType.entries.size ||
+            (request.kinds?.size ?: 0) > AttachmentKind.entries.size ||
+            (request.statuses?.size ?: 0) > AttachmentStatus.entries.size
+        ) {
+            throw InvalidMedicalRecordFilterException("Too many filter values")
+        }
+        if (request.from != null && request.to != null && request.from.isAfter(request.to)) {
+            throw InvalidMedicalRecordFilterException("'from' must not be after 'to'")
+        }
+    }
+
     fun countAttachments(recordIds: Collection<MedicalRecordId>): Map<MedicalRecordId, Int> {
         if (recordIds.isEmpty()) return emptyMap()
         return attachmentRepository.countByMedicalRecordIds(recordIds)
@@ -162,9 +244,20 @@ class MedicalRecordAttachmentService(
         checkCanView(user, record)
 
         val attachment = attachmentRepository.findByIdAndMedicalRecordId(attachmentId, recordId)
-            ?: throw AttachmentNotFoundException()
+            ?: run {
+                auditLogService.record(
+                    user, record.medicalCard, AuditLogAction.READ, AuditLogOutcome.FAILED,
+                    "Attempted to download missing attachment $attachmentId of medical record $recordId"
+                )
+                throw AttachmentNotFoundException()
+            }
 
         if (attachment.status != AttachmentStatus.AVAILABLE) {
+            auditLogService.record(
+                user, record.medicalCard, AuditLogAction.READ, AuditLogOutcome.FAILED,
+                "Attempted to download attachment $attachmentId of medical record $recordId " +
+                        "with status ${attachment.status}"
+            )
             throw AttachmentNotAvailableException(attachment.status.name)
         }
 

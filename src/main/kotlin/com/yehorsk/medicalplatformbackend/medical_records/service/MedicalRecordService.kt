@@ -8,13 +8,10 @@ import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutc
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
-import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
+import org.springframework.data.domain.Sort
 import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.MedicalRecordSummaryDto
-import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.AccessStatus
 import org.springframework.data.domain.Page
-import org.springframework.data.domain.PageRequest
-import org.springframework.data.domain.Sort
 import com.yehorsk.medicalplatformbackend.medical_card.database.repository.MedicalCardRepository
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordEntity
 import com.yehorsk.medicalplatformbackend.medical_records.database.repository.MedicalRecordRepository
@@ -45,6 +42,7 @@ class MedicalRecordService(
     private val currentUserProvider: CurrentUserProvider,
     private val attachmentService: MedicalRecordAttachmentService,
     private val auditLogService: AuditLogService,
+    private val listAccess: MedicalRecordListAccess,
 ) {
 
     private val logger = LoggerFactory.getLogger(MedicalRecordService::class.java)
@@ -93,6 +91,15 @@ class MedicalRecordService(
                 )
                 throw PatientNotFoundException()
             }
+
+        // Writing needs APPROVED access too; answered like a missing appointment
+        if (!medicalCard.isApprovedFor(currentUser.id!!)) {
+            auditLogService.record(
+                currentUser, medicalCard, AuditLogAction.CREATE, AuditLogOutcome.DENIED,
+                "Attempted to create a medical record for appointment ${request.appointmentId} without approved access"
+            )
+            throw AppointmentNotFoundException()
+        }
 
         val medicalRecord = MedicalRecordEntity(
             appointment = appointment,
@@ -150,68 +157,27 @@ class MedicalRecordService(
     }
 
     @Transactional
-    @PreAuthorize("hasRole('ROLE_PATIENT')")
-    fun getMyMedicalRecords(
+    @PreAuthorize("hasAnyRole('ROLE_PATIENT', 'ROLE_DOCTOR')")
+    fun searchMedicalRecords(
         request: GetMedicalRecordsWithFilterDto,
         page: Int,
         size: Int
     ): PagedResponseDto<MedicalRecordSummaryDto> {
         validateFilter(request)
-        val patient = currentUserProvider.getCurrentUserEntity()
-        val medicalCard = medicalCardRepository.findMedicalCardEntityByPatientId(patient.id!!)
-            ?: throw PatientNotFoundException()
+        val access = listAccess.forCurrentUser(request.patientId, "medical records")
 
-        val spec = MedicalRecordSpecification.buildDynamicSpecification(
-            request,
-            accessRestrictions = listOf(MedicalRecordSpecification.inMedicalCard(medicalCard.id!!))
-        )
-        val result = medicalRecordRepository.findAll(spec, pageRequest(page, size, request.sortDirection))
-
-        auditLogService.record(
-            patient, medicalCard, AuditLogAction.READ, AuditLogOutcome.SUCCESS,
-            "Listed own medical records" + filterNote(request)
-        )
-        return result.toSummaryPage()
-    }
-
-    @Transactional
-    @PreAuthorize("hasRole('ROLE_DOCTOR')")
-    fun getPatientMedicalRecords(
-        patientId: UserId,
-        request: GetMedicalRecordsWithFilterDto,
-        page: Int,
-        size: Int
-    ): PagedResponseDto<MedicalRecordSummaryDto> {
-        validateFilter(request)
-        val doctor = currentUserProvider.getCurrentUserEntity()
-        val doctorId = doctor.id!!
-        val medicalCard = medicalCardRepository.findMedicalCardEntityByPatientId(patientId)
-            ?: throw PatientNotFoundException()
-        val medicalCardId = medicalCard.id!!
-
-        val hasApprovedAccess = medicalCard.doctors.any {
-            it.doctor.id == doctorId && it.status == AccessStatus.APPROVED
-        }
-
-        if (!hasApprovedAccess && !medicalRecordRepository.existsByMedicalCardIdAndDoctorId(medicalCardId, doctorId)) {
-            auditLogService.record(
-                doctor, medicalCard, AuditLogAction.READ, AuditLogOutcome.DENIED,
-                "Attempted to list patient medical records without approved access"
-            )
-            throw PatientNotFoundException()
-        }
-
-        val accessRestrictions = buildList {
-            add(MedicalRecordSpecification.inMedicalCard(medicalCardId))
-            if (!hasApprovedAccess) add(MedicalRecordSpecification.hasDoctor(doctorId)!!)
-        }
+        val accessRestrictions = listOf(MedicalRecordSpecification.inMedicalCard(access.medicalCard.id!!))
         val spec = MedicalRecordSpecification.buildDynamicSpecification(request, accessRestrictions)
-        val result = medicalRecordRepository.findAll(spec, pageRequest(page, size, request.sortDirection))
+        val result = medicalRecordRepository.findAll(
+            spec, MedicalRecordListAccess.pageRequest(page, size, request.sortDirection)
+        )
 
         auditLogService.record(
-            doctor, medicalCard, AuditLogAction.READ, AuditLogOutcome.SUCCESS,
-            (if (hasApprovedAccess) "Listed patient medical records"
-            else "Listed own medical records for patient (no approved access)") + filterNote(request)
+            access.user, access.medicalCard, AuditLogAction.READ, AuditLogOutcome.SUCCESS,
+            access.listedDetail("medical records") + MedicalRecordListAccess.filterNote(
+                filtered = request.copy(patientId = null, sortDirection = Sort.Direction.DESC) !=
+                        GetMedicalRecordsWithFilterDto()
+            )
         )
         return result.toSummaryPage()
     }
@@ -228,15 +194,6 @@ class MedicalRecordService(
         }
     }
 
-    // The audit detail is shown to the patient, so it says only that a filter was used, never its values
-    private fun filterNote(request: GetMedicalRecordsWithFilterDto): String =
-        if (request == GetMedicalRecordsWithFilterDto(sortDirection = request.sortDirection)) "" else " (filtered)"
-
-    private fun pageRequest(page: Int, size: Int, direction: Sort.Direction) = PageRequest.of(
-        page.coerceAtLeast(0),
-        size.coerceIn(1, MAX_PAGE_SIZE),
-        Sort.by(direction, "createdAt")
-    )
 
     private fun Page<MedicalRecordEntity>.toSummaryPage(): PagedResponseDto<MedicalRecordSummaryDto> {
         val counts = attachmentService.countAttachments(content.mapNotNull { it.id })
@@ -261,12 +218,9 @@ class MedicalRecordService(
         )
     }
 
-    private fun UserEntity.displayName() =
-        listOfNotNull(title, firstName, lastName).filter { it.isNotBlank() }.joinToString(" ")
 
     private companion object {
-        const val MAX_PAGE_SIZE = 50
-        const val MAX_SEARCH_LENGTH = 100
+        const val MAX_SEARCH_LENGTH = MedicalRecordListAccess.MAX_SEARCH_LENGTH
     }
 
 }

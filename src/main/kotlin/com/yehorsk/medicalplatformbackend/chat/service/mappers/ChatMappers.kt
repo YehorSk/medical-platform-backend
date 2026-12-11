@@ -7,12 +7,16 @@ import com.yehorsk.medicalplatformbackend.chat.service.dto.response.Conversation
 import com.yehorsk.medicalplatformbackend.chat.service.dto.response.MessageResponseDto
 import com.yehorsk.medicalplatformbackend.chat.service.dto.response.ParticipantDto
 
-fun ConversationEntity.toConversationResponseDto(lastMessage: MessageEntity? = null) = ConversationResponseDto(
+fun ConversationEntity.toConversationResponseDto(
+    lastMessage: MessageEntity? = null,
+    active: Boolean = true
+) = ConversationResponseDto(
     id = this.id!!,
     patient = this.patient.toParticipantDto(),
     doctor = this.doctor.toParticipantDto(),
     lastMessageAt = this.lastMessageAt,
-    lastMessage = lastMessage?.toMessageResponseDto()
+    lastMessage = lastMessage?.toMessageResponseDto(),
+    active = active
 )
 
 fun UserEntity.toParticipantDto() = ParticipantDto(

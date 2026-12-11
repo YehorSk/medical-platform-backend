@@ -17,13 +17,6 @@ import jakarta.persistence.Table
 import org.hibernate.annotations.CreationTimestamp
 import java.time.Instant
 
-/**
- * Lifecycle of an uploaded file:
- * PENDING_SCAN -> AVAILABLE   (clean, moved from quarantine to the main bucket)
- * PENDING_SCAN -> INFECTED    (ClamAV found a virus, file deleted)
- * PENDING_SCAN -> SCAN_FAILED (scanner kept erroring; file stays in quarantine for a manual re-scan)
- * UPLOAD_FAILED               (file could not be stored at all; the doctor has to upload it again)
- */
 enum class AttachmentStatus {
     PENDING_SCAN,
     AVAILABLE,

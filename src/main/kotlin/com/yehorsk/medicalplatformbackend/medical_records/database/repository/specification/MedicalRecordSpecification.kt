@@ -13,9 +13,16 @@ import com.yehorsk.medicalplatformbackend.medical_records.service.dto.request.Ge
 import org.springframework.data.jpa.domain.Specification
 import java.time.Instant
 
-object MedicalRecordSpecification {
+internal const val LIKE_ESCAPE = '\\'
 
-    private const val LIKE_ESCAPE = '\\'
+// Lower-cased "%text%" with % and _ escaped, so the client can't send its own LIKE pattern
+internal fun containsPattern(search: String): String =
+    "%" + search.trim().lowercase()
+        .replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_") + "%"
+
+object MedicalRecordSpecification {
 
     // Access restriction: always applied, never taken from the client
     fun inMedicalCard(medicalCardId: MedicalCardId): Specification<MedicalRecordEntity> =
@@ -39,11 +46,7 @@ object MedicalRecordSpecification {
 
     fun titleOrDoctorContains(search: String?): Specification<MedicalRecordEntity>? {
         if (search.isNullOrBlank()) return null
-        // % and _ are escaped so the client can't send its own LIKE pattern
-        val pattern = "%" + search.trim().lowercase()
-            .replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_") + "%"
+        val pattern = containsPattern(search)
         return Specification { root, _, cb ->
             val doctor = root.get<UserEntity>("doctor")
             val doctorName = cb.concat(

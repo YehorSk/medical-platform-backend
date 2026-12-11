@@ -4,13 +4,27 @@ import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordAttach
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordId
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.AttachmentStatus
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordAttachmentEntity
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
+import org.springframework.data.jpa.domain.Specification
+import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 import java.time.Instant
 
 @Repository
-interface MedicalRecordAttachmentRepository : JpaRepository<MedicalRecordAttachmentEntity, MedicalRecordAttachmentId> {
+interface MedicalRecordAttachmentRepository :
+    JpaRepository<MedicalRecordAttachmentEntity, MedicalRecordAttachmentId>,
+    JpaSpecificationExecutor<MedicalRecordAttachmentEntity> {
+
+    // Each list item shows its record and the record's author, so both are loaded with the page
+    @EntityGraph(attributePaths = ["medicalRecord", "medicalRecord.doctor"])
+    override fun findAll(
+        spec: Specification<MedicalRecordAttachmentEntity>,
+        pageable: Pageable
+    ): Page<MedicalRecordAttachmentEntity>
 
     fun findAllByMedicalRecordIdOrderByCreatedAtAsc(medicalRecordId: MedicalRecordId): List<MedicalRecordAttachmentEntity>
 

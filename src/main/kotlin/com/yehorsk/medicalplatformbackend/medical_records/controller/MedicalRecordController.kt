@@ -3,13 +3,14 @@ package com.yehorsk.medicalplatformbackend.medical_records.controller
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordAttachmentId
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordId
-import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.MedicalRecordSummaryDto
 import com.yehorsk.medicalplatformbackend.medical_records.service.MedicalRecordAttachmentService
 import com.yehorsk.medicalplatformbackend.medical_records.service.MedicalRecordService
 import com.yehorsk.medicalplatformbackend.common.api.config.IpRateLimit
 import com.yehorsk.medicalplatformbackend.medical_records.service.dto.request.CreateMedicalRecordRequestDto
+import com.yehorsk.medicalplatformbackend.medical_records.service.dto.request.GetAttachmentsWithFilterDto
 import com.yehorsk.medicalplatformbackend.medical_records.service.dto.request.GetMedicalRecordsWithFilterDto
+import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.PatientAttachmentDto
 import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.AttachmentResponseDto
 import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.MedicalRecordCreatedResponseDto
 import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.MedicalRecordDetailsResponseDto
@@ -56,37 +57,35 @@ class MedicalRecordController(
         return medicalRecordService.createMedicalRecord(request, files.orEmpty())
     }
 
-    @PostMapping("/my/search")
-    @PreAuthorize("hasRole('PATIENT')")
+    // Patient: own records, patientId omitted. Doctor: patientId in the body is required
+    @PostMapping("/search")
+    @PreAuthorize("hasAnyRole('PATIENT', 'DOCTOR')")
     @IpRateLimit(
         requests = 60,
         duration = 1L,
         unit = TimeUnit.MINUTES
     )
-    fun searchMyMedicalRecords(
+    fun searchMedicalRecords(
         @RequestBody(required = false) request: GetMedicalRecordsWithFilterDto?,
         @RequestParam(defaultValue = "0") page: Int,
         @RequestParam(defaultValue = "10") size: Int
     ): PagedResponseDto<MedicalRecordSummaryDto> {
-        return medicalRecordService.getMyMedicalRecords(request ?: GetMedicalRecordsWithFilterDto(), page, size)
+        return medicalRecordService.searchMedicalRecords(request ?: GetMedicalRecordsWithFilterDto(), page, size)
     }
 
-    @PostMapping("/patient/{patientId}/search")
-    @PreAuthorize("hasRole('DOCTOR')")
+    @PostMapping("/attachments/search")
+    @PreAuthorize("hasAnyRole('PATIENT', 'DOCTOR')")
     @IpRateLimit(
         requests = 60,
         duration = 1L,
         unit = TimeUnit.MINUTES
     )
-    fun searchPatientMedicalRecords(
-        @PathVariable patientId: UserId,
-        @RequestBody(required = false) request: GetMedicalRecordsWithFilterDto?,
+    fun searchAttachments(
+        @RequestBody(required = false) request: GetAttachmentsWithFilterDto?,
         @RequestParam(defaultValue = "0") page: Int,
-        @RequestParam(defaultValue = "10") size: Int
-    ): PagedResponseDto<MedicalRecordSummaryDto> {
-        return medicalRecordService.getPatientMedicalRecords(
-            patientId, request ?: GetMedicalRecordsWithFilterDto(), page, size
-        )
+        @RequestParam(defaultValue = "20") size: Int
+    ): PagedResponseDto<PatientAttachmentDto> {
+        return attachmentService.searchAttachments(request ?: GetAttachmentsWithFilterDto(), page, size)
     }
 
     @GetMapping("/{recordId}")
