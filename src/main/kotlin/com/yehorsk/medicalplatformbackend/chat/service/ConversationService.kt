@@ -15,11 +15,6 @@ import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.reposit
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 
-/**
- * A conversation is "active" while the doctor has APPROVED access to the patient. Without it the doctor
- * can't read the history (404, like a missing conversation) and only sees the conversation in their list,
- * without its last message. The patient always keeps their own history.
- */
 @Service
 class ConversationService(
     private val conversationRepository: ConversationRepository,
@@ -65,7 +60,6 @@ class ConversationService(
         ) ?: throw ConversationNotFoundException ()
 
         val active = isActive(conversation)
-        // A doctor without APPROVED access opens nothing, the conversation itself included
         if (!active && conversation.doctor.id == userId) throw ConversationNotFoundException()
 
         return conversation.toConversationResponseDto(active = active)
@@ -79,7 +73,6 @@ class ConversationService(
             .findLatestMessagesByConversationIds(conversationIds.toSet())
             .associateBy { it.conversationId }
 
-        // One query each instead of one per conversation; a user may be on either side
         val approvedPatientIds by lazy { patientHasDoctorRepository.findApprovedPatientIds(userId).toSet() }
         val approvedDoctorIds by lazy { patientHasDoctorRepository.findApprovedDoctorIds(userId).toSet() }
 
@@ -93,7 +86,6 @@ class ConversationService(
                 patient = it.patient.toParticipantDto(),
                 doctor = it.doctor.toParticipantDto(),
                 lastMessageAt = it.lastMessageAt,
-                // The doctor loses the content with the access; the patient always sees it
                 lastMessage = if (isDoctorSide && !active) null
                 else latestMessages[it.id]?.toMessageResponseDto(),
                 active = active
@@ -107,7 +99,6 @@ class ConversationService(
             doctorId = conversation.doctor.id!!
         )?.isApproved() == true
 
-    // The patient may always read their history; the doctor only with APPROVED access
     private fun canRead(conversation: ConversationEntity, userId: UserId): Boolean =
         conversation.patient.id == userId || isActive(conversation)
 }

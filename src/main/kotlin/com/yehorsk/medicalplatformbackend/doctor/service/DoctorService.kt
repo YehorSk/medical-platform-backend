@@ -1,6 +1,7 @@
 package com.yehorsk.medicalplatformbackend.doctor.service
 
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
+import com.yehorsk.medicalplatformbackend.chat.database.repository.ConversationRepository
 import com.yehorsk.medicalplatformbackend.common.domain.type.DoctorId
 import com.yehorsk.medicalplatformbackend.common.domain.type.SpecializationId
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorResponseDto
@@ -26,7 +27,8 @@ class DoctorService(
     private val doctorRepository: DoctorRepository,
     private val specializationRepository: SpecializationRepository,
     private val patientHasDoctorRepository: PatientHasDoctorRepository,
-    private val currentUserProvider: CurrentUserProvider
+    private val currentUserProvider: CurrentUserProvider,
+    private val conversationRepository: ConversationRepository
 ) {
 
     @Transactional
@@ -39,9 +41,14 @@ class DoctorService(
             patientHasDoctorRepository.getActiveRelation(patientId, it.id!!)
         }
 
+        val conversationId = if (patientHasDoctor?.isActive() == true) {
+            conversationRepository.findByDoctorIdAndPatientId(patientHasDoctor.doctor.id!!, patientId)?.id
+        } else null
+
         return DoctorDetailsResponseDto(
             doctor = doctor.toDoctorResponseDto(),
-            access = patientHasDoctor?.toPatientHasDoctorResponseDto()
+            access = patientHasDoctor?.toPatientHasDoctorResponseDto(),
+            conversationId = conversationId
         )
     }
 
