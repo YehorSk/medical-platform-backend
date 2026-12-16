@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Medical record</title>
+    <style th:replace="~{pdf/fragments/styles :: styles}"></style>
+</head>
+<!--
+    Single medical record export (patient only).
+
+    Model:
+      generatedAt  String   e.g. "16 Dec 2026, 14:05"
+      recordId     String   record UUID, used as a reference
+      patient      PdfPatientView (fullName, initials, dateOfBirth)
+      record       PdfRecordView, see pdf/fragments/record.html
+-->
+<body>
+
+<div th:replace="~{pdf/fragments/layout :: footer(${generatedAt})}"></div>
+
+<table th:replace="~{pdf/fragments/layout :: hero('Medical record', ${recordId})}"></table>
+
+<table class="patient">
+    <tr>
+        <td class="avatar-cell">
+            <div class="avatar" th:text="${patient.initials}">PH</div>
+        </td>
+        <td>
+            <div class="name" th:text="${patient.fullName}">Peter Horváth</div>
+            <div class="sub">
+                Date of birth: <span th:text="${patient.dateOfBirth ?: '—'}">4 Mar 1994</span>
+            </div>
+        </td>
+    </tr>
+</table>
+
+<div th:replace="~{pdf/fragments/record :: record(${record})}"></div>
+
+<table th:replace="~{pdf/fragments/layout :: notice('record')}"></table>
+
+</body>
+</html>

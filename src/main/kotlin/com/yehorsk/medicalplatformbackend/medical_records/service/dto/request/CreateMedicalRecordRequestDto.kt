@@ -23,6 +23,8 @@ data class CreateMedicalRecordRequestDto(
     @field:NotBlank(message = "Diagnosis is required")
     val diagnosis: String,
 
+    val description: String = "",
+
     val recommendations: String = "",
 
     @field:NotNull()

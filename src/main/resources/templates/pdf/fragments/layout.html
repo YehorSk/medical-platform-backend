@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head><title>Layout fragments</title></head>
+<body>
+
+<!--
+    Running footer. Must be placed before the content so it appears from the first page.
+    generatedAt: pre-formatted string.
+-->
+<div class="footer" th:fragment="footer(generatedAt)">
+    <span class="conf">Confidential</span><span class="dot">·</span>Patient export<span class="dot">·</span>Generated
+    <span th:text="${generatedAt}">16 Dec 2026, 14:05</span>
+</div>
+
+<!--
+    Header band. title: document title; reference: UUID shown as a reference.
+    The logo is a static inline SVG (no user data).
+-->
+<table class="hero" th:fragment="hero(title, reference)">
+    <tr>
+        <td class="logo-cell">
+            <div class="logo">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="7mm" height="7mm">
+                    <path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z" fill="#0042C7"/>
+                </svg>
+            </div>
+        </td>
+        <td>
+            <div class="brand">MedConnect</div>
+            <div class="doc-title" th:text="${title}">Medical record</div>
+        </td>
+        <td class="ref-cell">
+            <span class="badge">Patient copy</span>
+            <div class="ref-label">Reference</div>
+            <div class="ref-value" th:text="${reference}">3f2b8c1e-7d4a-4e1b-9c55-1a2b3c4d5e6f</div>
+        </td>
+    </tr>
+</table>
+
+<!--
+    Closing notice. subject: what was exported, e.g. "record" or "medical card".
+-->
+<table class="notice" th:fragment="notice(subject)">
+    <tr>
+        <td class="icon"><span>i</span></td>
+        <td>
+            This document was exported by the patient from MedConnect and reflects the
+            <span th:text="${subject}">record</span> at the time of export. It is not updated if the data changes later.
+            Keep it private: it contains confidential medical information.
+        </td>
+    </tr>
+</table>
+
+</body>
+</html>

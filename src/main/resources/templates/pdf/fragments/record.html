@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head><title>Record fragment</title></head>
+<body>
+<!--
+    One medical record. Used by pdf/medical-record.html (single record) and pdf/medical-card.html (each record).
+
+    Expects `record` (PdfRecordView), all values pre-formatted by the service:
+      title, typeLabel,
+      typeKey          lowercase MedicalRecordType, picks the chip colour (type-visit, type-lab_result, ...)
+      createdDate      e.g. "12 Dec 2026"
+      createdTime      e.g. "10:30"
+      updatedAt        nullable, e.g. "14 Dec 2026, 09:12"
+      doctorName, doctorSpecialization (nullable),
+      diagnosis, description, recommendations (may be blank),
+      bodyPartLabels   List<String>
+      frontSchemaSvg, backSchemaSvg (nullable)
+      attachments      List<PdfAttachmentView(kindLabel, uploadedAt)>
+
+    The sample text inside elements is only for previewing the raw file: th:text replaces it.
+-->
+<div class="record" th:fragment="record(record)">
+
+    <table class="record-head">
+        <tr>
+            <td>
+                <span class="chip type-visit" th:class="${'chip type-' + record.typeKey}" th:text="${record.typeLabel}">Visit</span>
+                <div class="record-title" th:text="${record.title}">Knee pain after running</div>
+            </td>
+            <td class="record-date">
+                <div class="day" th:text="${record.createdDate}">12 Dec 2026</div>
+                <div class="time" th:text="${record.createdTime}">10:30</div>
+            </td>
+        </tr>
+    </table>
+
+    <div class="record-body">
+        <table class="meta">
+            <tr>
+                <td>
+                    <span class="k">Doctor</span>
+                    <span class="v" th:text="${record.doctorName}">MUDr. Jana Nováková</span>
+                </td>
+                <td>
+                    <span class="k">Specialization</span>
+                    <span class="v" th:text="${record.doctorSpecialization ?: '—'}">Orthopedics</span>
+                </td>
+                <td>
+                    <span class="k">Last updated</span>
+                    <span class="v" th:text="${record.updatedAt ?: 'Not updated'}">Not updated</span>
+                </td>
+            </tr>
+        </table>
+
+        <th:block th:if="${not #strings.isEmpty(record.diagnosis)}">
+            <h3 class="section">Diagnosis</h3>
+            <div class="diagnosis">
+                <p class="text-block" th:text="${record.diagnosis}">Patellofemoral pain syndrome, left knee</p>
+            </div>
+        </th:block>
+
+        <th:block th:if="${not #strings.isEmpty(record.description)}">
+            <h3 class="section">Description</h3>
+            <p class="text-block" th:text="${record.description}">Pain on the front of the left knee for three weeks, worse when climbing stairs and after long runs. No swelling, full range of motion.</p>
+        </th:block>
+
+        <th:block th:if="${not #strings.isEmpty(record.recommendations)}">
+            <h3 class="section">Recommendations</h3>
+            <p class="text-block" th:text="${record.recommendations}">Reduce running for four weeks.
+Physiotherapy twice a week, focus on quadriceps strengthening.
+Follow-up visit in six weeks.</p>
+        </th:block>
+
+        <th:block th:if="${not #lists.isEmpty(record.bodyPartLabels)}">
+            <h3 class="section">Affected body parts</h3>
+            <div class="schema-box">
+                <table class="schema">
+                    <tr>
+                        <!--
+                            th:utext is safe here ONLY because the SVG is built by BodySchemaRenderer from
+                            constant resources and BodyPart/BodyRegion enum keys. Never put user-entered text into it.
+                        -->
+                        <td class="schema-figure" th:if="${record.frontSchemaSvg != null}">
+                            <div th:utext="${record.frontSchemaSvg}">[front schema]</div>
+                            <div class="schema-caption">Front</div>
+                        </td>
+                        <td class="schema-figure" th:if="${record.backSchemaSvg != null}">
+                            <div th:utext="${record.backSchemaSvg}">[back schema]</div>
+                            <div class="schema-caption">Back</div>
+                        </td>
+                        <td class="schema-list">
+                            <span class="tag" th:each="part : ${record.bodyPartLabels}"><span class="swatch"></span><span th:text="${part}">Left knee (front)</span></span>
+                            <div class="legend">Highlighted areas were marked by the doctor.</div>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </th:block>
+
+        <th:block th:if="${not #lists.isEmpty(record.attachments)}">
+            <h3 class="section">Attachments</h3>
+            <div class="table-box">
+                <table class="list">
+                    <thead>
+                    <tr>
+                        <th style="width: 40%">Type</th>
+                        <th>Uploaded</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="attachment, stat : ${record.attachments}" th:classappend="${stat.odd} ? '' : 'alt'">
+                        <td><span class="kind" th:text="${attachment.kindLabel}">Image</span></td>
+                        <td th:text="${attachment.uploadedAt}">12 Dec 2026, 10:42</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted">Attached files are not included in this document. Open them in the MedConnect app.</p>
+        </th:block>
+    </div>
+</div>
+</body>
+</html>

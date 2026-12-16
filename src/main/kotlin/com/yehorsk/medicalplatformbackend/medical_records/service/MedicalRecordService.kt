@@ -107,6 +107,7 @@ class MedicalRecordService(
             medicalCard = medicalCard,
             type = request.type,
             diagnosis = request.diagnosis,
+            description = request.description,
             recommendations = request.recommendations,
             bodyParts = request.bodyParts.map { it.toBodyPartSelection() }.toMutableSet()
         )

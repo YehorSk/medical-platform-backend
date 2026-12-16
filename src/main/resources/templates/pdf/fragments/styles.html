@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <!--
+        Shared styles for PDF exports.
+        Rendered by OpenHTMLtoPDF: CSS 2.1 plus paged-media extras (@page margin boxes,
+        running elements, counter(page)). No flexbox, grid, CSS variables, box-shadow or gradients:
+        use tables for layout. The "Noto Sans" family is registered on the renderer (builder.useFont).
+
+        Colours follow the mobile app's light theme (com.yehorsk.theme):
+          primary #0042C7, primaryContainer #2B5CE6, secondaryContainer #AFBEFF,
+          surfaceContainerLow #F3F2FE, surfaceContainer #EDEDF9, onSurface #191B23,
+          onSurfaceVariant #434655, outline #747686, outlineVariant #C3C5D7.
+        Body highlight #4FC3F7 matches the app's body map selection.
+    -->
+    <style th:fragment="styles">
+        @page {
+            size: A4;
+            margin: 16mm 15mm 20mm 15mm;
+
+            @bottom-left {
+                content: element(footer);
+                vertical-align: top;
+                padding-top: 5mm;
+            }
+            @bottom-right {
+                content: "Page " counter(page) " / " counter(pages);
+                font-family: 'Noto Sans', sans-serif;
+                font-size: 7.5pt;
+                color: #747686;
+                vertical-align: top;
+                padding-top: 5mm;
+            }
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Noto Sans', sans-serif;
+            font-size: 9.5pt;
+            line-height: 1.5;
+            color: #191B23;
+            margin: 0;
+        }
+
+        /* ================= Footer (running element) ================= */
+        .footer { position: running(footer); font-size: 7.5pt; color: #747686; }
+        .footer .dot { color: #C3C5D7; padding: 0 1.5mm; }
+        .footer .conf { color: #0042C7; font-weight: bold; }
+
+        /* ================= Header band ================= */
+        .hero {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #0042C7;
+            border-radius: 3mm;
+            margin-bottom: 5mm;
+        }
+        .hero td { padding: 5mm 6mm; vertical-align: middle; color: #FFFFFF; }
+        .hero .logo-cell { width: 16mm; padding-right: 0; }
+        .logo {
+            width: 11mm;
+            height: 11mm;
+            background-color: #FFFFFF;
+            border-radius: 2.5mm;
+            text-align: center;
+        }
+        .logo svg { width: 7mm; height: 7mm; margin-top: 2mm; }
+        .hero .brand { font-size: 8pt; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; color: #AFBEFF; }
+        .hero .doc-title { font-size: 19pt; font-weight: bold; line-height: 1.15; color: #FFFFFF; }
+        .hero .ref-cell { text-align: right; width: 45%; }
+        .hero .ref-label { font-size: 7pt; text-transform: uppercase; letter-spacing: 1px; color: #AFBEFF; }
+        .hero .ref-value { font-size: 7.5pt; color: #FFFFFF; word-wrap: break-word; }
+        .hero .badge {
+            display: inline-block;
+            font-size: 7pt;
+            font-weight: bold;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: #0042C7;
+            background-color: #FFFFFF;
+            border-radius: 5mm;
+            padding: 0.6mm 2.5mm;
+            margin-bottom: 1.5mm;
+        }
+
+        /* ================= Patient card ================= */
+        .patient {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #F3F2FE;
+            border: 1px solid #E2E1ED;
+            border-radius: 3mm;
+            margin-bottom: 6mm;
+        }
+        .patient td { padding: 3.5mm 4mm; vertical-align: middle; }
+        .patient .avatar-cell { width: 18mm; padding-right: 0; }
+        .avatar {
+            width: 12mm;
+            height: 12mm;
+            border-radius: 6mm;
+            background-color: #2B5CE6;
+            color: #FFFFFF;
+            font-size: 12pt;
+            font-weight: bold;
+            text-align: center;
+            line-height: 12mm;
+        }
+        .patient .name { font-size: 13pt; font-weight: bold; color: #191B23; line-height: 1.2; }
+        .patient .sub { font-size: 8.5pt; color: #434655; }
+
+        .facts { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 2mm; }
+        .facts td { padding: 1.5mm 4mm 0 0; vertical-align: top; width: 25%; }
+        .k { display: block; font-size: 6.8pt; font-weight: bold; color: #747686; text-transform: uppercase; letter-spacing: 0.8px; }
+        .v { display: block; font-size: 9.5pt; color: #191B23; }
+
+        /* ================= Stat tiles (medical card) ================= */
+        .stats { width: 100%; border-collapse: separate; border-spacing: 3mm 0; margin: 0 -3mm 6mm -3mm; }
+        .stats td {
+            width: 33%;
+            background-color: #FFFFFF;
+            border: 1px solid #E2E1ED;
+            border-radius: 3mm;
+            padding: 3mm 4mm;
+            vertical-align: top;
+        }
+        .stat-value { font-size: 17pt; font-weight: bold; color: #0042C7; line-height: 1.15; }
+        .stat-label { font-size: 7.5pt; color: #434655; text-transform: uppercase; letter-spacing: 0.8px; }
+
+        /* ================= Section headings ================= */
+        h2.group {
+            font-size: 12pt;
+            font-weight: bold;
+            color: #191B23;
+            margin: 7mm 0 3mm 0;
+            padding-left: 3mm;
+            border-left: 1.2mm solid #0042C7;
+            page-break-after: avoid;
+        }
+        h2.group .count { color: #747686; font-weight: normal; }
+
+        h3.section {
+            font-size: 7.5pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #0042C7;
+            margin: 4.5mm 0 1.5mm 0;
+            page-break-after: avoid;
+        }
+
+        .text-block { white-space: pre-wrap; word-wrap: break-word; margin: 0; }
+        .muted { color: #747686; font-style: italic; font-size: 8.5pt; }
+
+        /* ================= Record card ================= */
+        .record {
+            border: 1px solid #E2E1ED;
+            border-radius: 3mm;
+            margin-bottom: 6mm;
+        }
+        .record-head {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #F3F2FE;
+            border-bottom: 1px solid #E2E1ED;
+            border-radius: 3mm 3mm 0 0;
+            page-break-after: avoid;
+        }
+        .record-head td { padding: 3.5mm 5mm; vertical-align: middle; }
+        .record-title { font-size: 13.5pt; font-weight: bold; color: #191B23; line-height: 1.25; margin-top: 1mm; }
+        .record-date { text-align: right; white-space: nowrap; width: 32%; }
+        .record-date .day { font-size: 10pt; font-weight: bold; color: #191B23; }
+        .record-date .time { font-size: 8pt; color: #434655; }
+        .record-body { padding: 1mm 5mm 4mm 5mm; }
+
+        .chip {
+            display: inline-block;
+            font-size: 6.8pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            border-radius: 5mm;
+            padding: 0.5mm 2.5mm;
+            color: #0042C7;
+            background-color: #DDE1FF;
+        }
+        /* Record type colours (record.typeKey = lowercase MedicalRecordType) */
+        .type-visit         { color: #0042C7; background-color: #DDE1FF; }
+        .type-lab_result    { color: #821C9D; background-color: #F9D8FF; }
+        .type-prescription  { color: #1B5E20; background-color: #DCF2DD; }
+        .type-vaccination   { color: #006064; background-color: #D3F1F3; }
+        .type-procedure     { color: #A04100; background-color: #FFE3D1; }
+        .type-diagnosis     { color: #BA1A1A; background-color: #FFDAD6; }
+        .type-clinical_note { color: #434655; background-color: #E2E1ED; }
+
+        .meta { width: 100%; border-collapse: collapse; margin: 3mm 0 1mm 0; }
+        .meta td { width: 33%; padding: 0 3mm 0 0; vertical-align: top; }
+
+        .diagnosis {
+            background-color: #EEF1FF;
+            border-left: 1mm solid #2B5CE6;
+            border-radius: 0 2mm 2mm 0;
+            padding: 2.5mm 4mm;
+            font-size: 10pt;
+            font-weight: bold;
+            color: #191B23;
+        }
+
+        /* ================= Body schema ================= */
+        .schema-box {
+            background-color: #FAF8FF;
+            border: 1px solid #E2E1ED;
+            border-radius: 2.5mm;
+            padding: 3mm 4mm;
+            page-break-inside: avoid;
+        }
+        .schema { width: 100%; border-collapse: collapse; }
+        .schema td { vertical-align: top; padding: 0; }
+        .schema-figure { text-align: center; width: 34mm; padding-right: 3mm; }
+        .schema-figure svg { width: 30mm; height: 57mm; }
+        .schema-caption { font-size: 6.8pt; font-weight: bold; color: #747686; text-transform: uppercase; letter-spacing: 1px; margin-top: 1mm; }
+        .schema-list { padding-left: 4mm; border-left: 1px solid #E2E1ED; }
+        .tag {
+            display: inline-block;
+            font-size: 8.5pt;
+            color: #191B23;
+            background-color: #FFFFFF;
+            border: 1px solid #C3C5D7;
+            border-radius: 5mm;
+            padding: 0.4mm 2.5mm 0.4mm 1.5mm;
+            margin: 0 1.5mm 1.5mm 0;
+        }
+        .tag .swatch {
+            display: inline-block;
+            width: 2.2mm;
+            height: 2.2mm;
+            border-radius: 1.1mm;
+            background-color: #4FC3F7;
+            margin-right: 1.2mm;
+        }
+        .legend { font-size: 7.5pt; color: #747686; margin-top: 2mm; }
+
+        /* ================= Tables ================= */
+        table.list { width: 100%; border-collapse: collapse; }
+        table.list th {
+            text-align: left;
+            font-size: 6.8pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #434655;
+            background-color: #EDEDF9;
+            padding: 1.8mm 3mm;
+        }
+        table.list td { border-bottom: 1px solid #E2E1ED; padding: 2mm 3mm; vertical-align: top; }
+        table.list tr.alt td { background-color: #FAF8FF; }
+        table.list tr { page-break-inside: avoid; }
+        .table-box { border: 1px solid #E2E1ED; border-radius: 2.5mm; margin-bottom: 2mm; }
+
+        .kind {
+            display: inline-block;
+            font-size: 7pt;
+            font-weight: bold;
+            color: #434655;
+            background-color: #E2E1ED;
+            border-radius: 1.2mm;
+            padding: 0.3mm 1.8mm;
+        }
+
+        .sev { display: inline-block; font-size: 7pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.6px; border-radius: 5mm; padding: 0.4mm 2.5mm; }
+        .sev-mild     { color: #1B5E20; background-color: #DCF2DD; }
+        .sev-moderate { color: #A04100; background-color: #FFE3D1; }
+        .sev-severe   { color: #BA1A1A; background-color: #FFDAD6; }
+
+        .empty {
+            background-color: #FAF8FF;
+            border: 1px dashed #C3C5D7;
+            border-radius: 2.5mm;
+            padding: 4mm;
+            text-align: center;
+            color: #747686;
+            font-size: 8.5pt;
+        }
+
+        .notice {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 6mm;
+            background-color: #F3F2FE;
+            border-radius: 2.5mm;
+            page-break-inside: avoid;
+        }
+        .notice td { padding: 3mm 4mm; font-size: 7.5pt; color: #434655; vertical-align: top; }
+        .notice .icon { width: 8mm; padding-right: 0; }
+        .notice .icon span {
+            display: inline-block;
+            width: 4.5mm;
+            height: 4.5mm;
+            line-height: 4.5mm;
+            border-radius: 2.25mm;
+            background-color: #0042C7;
+            color: #FFFFFF;
+            font-weight: bold;
+            font-size: 7pt;
+            text-align: center;
+        }
+    </style>
+</head>
+<body></body>
+</html>
