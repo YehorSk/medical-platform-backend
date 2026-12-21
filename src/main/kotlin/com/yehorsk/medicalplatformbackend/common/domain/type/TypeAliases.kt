@@ -23,3 +23,4 @@ typealias MessageId = UUID
 typealias AuditLogId = UUID
 typealias MedicalRecordAttachmentId = UUID
 typealias NotificationId = UUID
+typealias ExportJobId = UUID

@@ -102,7 +102,11 @@ enum class AuditLogAction {
 
     NOTIFICATIONS_LIST,
     NOTIFICATION_READ,
-    NOTIFICATIONS_READ_ALL;
+    NOTIFICATIONS_READ_ALL,
+
+    // PDF exports of patient data (by the patient or an approved doctor)
+    EXPORT_REQUESTED,
+    EXPORT_DOWNLOADED;
 
     companion object {
         val AUTH_ACTIONS = setOf(

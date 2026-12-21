@@ -2,6 +2,7 @@ package com.yehorsk.medicalplatformbackend.notification.service
 
 import com.yehorsk.medicalplatformbackend.common.domain.type.AppointmentId
 import com.yehorsk.medicalplatformbackend.common.domain.type.ConversationId
+import com.yehorsk.medicalplatformbackend.common.domain.type.ExportJobId
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordAttachmentId
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
@@ -123,6 +124,30 @@ class PushNotificationService(
                 "attachmentId" to attachmentId.toString(),
                 "status" to status
             )
+        )
+    }
+
+    fun sendExportReadyNotification(requesterId: UserId, exportId: ExportJobId) {
+        notifyUsers(
+            userIds = listOf(requesterId),
+            title = "Your PDF is ready",
+            message = "The document you requested is ready to download.",
+            type = NotificationType.MEDICAL_EXPORT_READY,
+            referenceId = exportId,
+            collapseKey = "export-$exportId",
+            data = mapOf("exportId" to exportId.toString())
+        )
+    }
+
+    fun sendExportFailedNotification(requesterId: UserId, exportId: ExportJobId) {
+        notifyUsers(
+            userIds = listOf(requesterId),
+            title = "PDF could not be created",
+            message = "Something went wrong while creating your document. Please try again.",
+            type = NotificationType.MEDICAL_EXPORT_FAILED,
+            referenceId = exportId,
+            collapseKey = "export-$exportId",
+            data = mapOf("exportId" to exportId.toString())
         )
     }
 

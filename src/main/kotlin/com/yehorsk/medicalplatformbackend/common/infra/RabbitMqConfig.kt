@@ -3,6 +3,7 @@ package com.yehorsk.medicalplatformbackend.common.infra
 import com.yehorsk.medicalplatformbackend.common.domain.events.MedConnectEvent
 import com.yehorsk.medicalplatformbackend.common.domain.events.appointment.AppointmentEventConstants
 import com.yehorsk.medicalplatformbackend.common.domain.events.attachment.AttachmentEventConstants
+import com.yehorsk.medicalplatformbackend.common.domain.events.export.ExportEventConstants
 import com.yehorsk.medicalplatformbackend.common.domain.events.audit.AuditLogEventConstants
 import com.yehorsk.medicalplatformbackend.common.domain.events.conversation.ConversationEventConstants
 import com.yehorsk.medicalplatformbackend.common.domain.events.user.UserEventConstants
@@ -156,6 +157,56 @@ class RabbitMqConfig {
             .to(attachmentExchange)
             .with(AttachmentEventConstants.ATTACHMENT_SCAN_FAILED)
     }
+
+    @Bean
+    fun exportExchange() = TopicExchange(
+        ExportEventConstants.EXPORT_EXCHANGE,
+        true,
+        false
+    )
+
+    // Consumed by the PDF worker (export module); its listener concurrency caps parallel renders
+    @Bean
+    fun exportGenerateQueue() = Queue(
+        MessageQueues.EXPORT_GENERATE,
+        true
+    )
+
+    @Bean
+    fun exportGenerateBinding(
+        exportGenerateQueue: Queue,
+        exportExchange: TopicExchange,
+    ): Binding {
+        return BindingBuilder
+            .bind(exportGenerateQueue)
+            .to(exportExchange)
+            .with(ExportEventConstants.EXPORT_REQUESTED)
+    }
+
+    @Bean
+    fun notificationExportEventsQueue() = Queue(
+        MessageQueues.NOTIFICATION_EXPORT_EVENTS,
+        true
+    )
+
+    // Explicit keys: "export.*" would also match export.requested, which only the worker handles
+    @Bean
+    fun notificationExportReadyBinding(
+        notificationExportEventsQueue: Queue,
+        exportExchange: TopicExchange,
+    ): Binding = BindingBuilder
+        .bind(notificationExportEventsQueue)
+        .to(exportExchange)
+        .with(ExportEventConstants.EXPORT_READY)
+
+    @Bean
+    fun notificationExportFailedBinding(
+        notificationExportEventsQueue: Queue,
+        exportExchange: TopicExchange,
+    ): Binding = BindingBuilder
+        .bind(notificationExportEventsQueue)
+        .to(exportExchange)
+        .with(ExportEventConstants.EXPORT_FAILED)
 
     @Bean
     fun notificationAuditLogEventsBinding(

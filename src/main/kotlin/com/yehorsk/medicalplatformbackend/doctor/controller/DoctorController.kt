@@ -4,6 +4,7 @@ import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedRespons
 import com.yehorsk.medicalplatformbackend.common.api.config.IpRateLimit
 import com.yehorsk.medicalplatformbackend.common.domain.type.DoctorId
 import com.yehorsk.medicalplatformbackend.common.domain.type.SpecializationId
+import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponse
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
 import com.yehorsk.medicalplatformbackend.doctor.service.DoctorService
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.request.ChangeDoctorApprovalStatusDto
@@ -12,7 +13,6 @@ import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorDeta
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorResponseDto
 import org.springframework.data.domain.Pageable
 import org.springframework.data.web.PageableDefault
-import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -58,18 +58,18 @@ class DoctorController(
     @PreAuthorize("hasRole('ROLE_DOCTOR')")
     fun setSpecialization(
         @PathVariable specializationId: SpecializationId
-    ): ResponseEntity<Void> {
+    ): ApiResponse {
         doctorService.setSpecialization(specializationId)
-        return ResponseEntity.ok().build()
+        return ApiResponse(message = "Specialization set")
     }
 
     @DeleteMapping("/specializations/{specializationId}")
     @PreAuthorize("hasRole('ROLE_DOCTOR')")
     fun removeSpecialization(
         @PathVariable specializationId: SpecializationId
-    ): ResponseEntity<Void> {
+    ): ApiResponse {
 //        doctorService.removeSpecialization(specializationId)
-        return ResponseEntity.noContent().build()
+        return ApiResponse()
     }
 
     @PostMapping("/approval")

@@ -39,6 +39,11 @@ dependencies {
 
     implementation("com.google.firebase:firebase-admin:9.5.0")
 
+    // PDF export: HTML (Thymeleaf) -> PDF, with inline SVG for the body schema
+    implementation("io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.2.9")
+    implementation("io.github.openhtmltopdf:openhtmltopdf-svg-support:1.2.9")
+    implementation("org.jsoup:jsoup:1.24.1")
+
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.springframework.boot:spring-boot-starter-security")

@@ -16,7 +16,7 @@
     <style th:fragment="styles">
         @page {
             size: A4;
-            margin: 16mm 15mm 20mm 15mm;
+            margin: 13mm 15mm 18mm 15mm;
 
             @bottom-left {
                 content: element(footer);
@@ -48,13 +48,14 @@
         .footer .dot { color: #C3C5D7; padding: 0 1.5mm; }
         .footer .conf { color: #0042C7; font-weight: bold; }
 
+
         /* ================= Header band ================= */
         .hero {
             width: 100%;
             border-collapse: collapse;
             background-color: #0042C7;
             border-radius: 3mm;
-            margin-bottom: 5mm;
+            margin-bottom: 4mm;
         }
         .hero td { padding: 5mm 6mm; vertical-align: middle; color: #FFFFFF; }
         .hero .logo-cell { width: 16mm; padding-right: 0; }
@@ -82,6 +83,7 @@
             border-radius: 5mm;
             padding: 0.6mm 2.5mm;
             margin-bottom: 1.5mm;
+            white-space: nowrap;
         }
 
         /* ================= Patient card ================= */
@@ -91,9 +93,9 @@
             background-color: #F3F2FE;
             border: 1px solid #E2E1ED;
             border-radius: 3mm;
-            margin-bottom: 6mm;
+            margin-bottom: 4mm;
         }
-        .patient td { padding: 3.5mm 4mm; vertical-align: middle; }
+        .patient td { padding: 3mm 4mm; vertical-align: middle; }
         .patient .avatar-cell { width: 18mm; padding-right: 0; }
         .avatar {
             width: 12mm;
@@ -109,43 +111,17 @@
         .patient .name { font-size: 13pt; font-weight: bold; color: #191B23; line-height: 1.2; }
         .patient .sub { font-size: 8.5pt; color: #434655; }
 
-        .facts { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 2mm; }
-        .facts td { padding: 1.5mm 4mm 0 0; vertical-align: top; width: 25%; }
         .k { display: block; font-size: 6.8pt; font-weight: bold; color: #747686; text-transform: uppercase; letter-spacing: 0.8px; }
         .v { display: block; font-size: 9.5pt; color: #191B23; }
 
-        /* ================= Stat tiles (medical card) ================= */
-        .stats { width: 100%; border-collapse: separate; border-spacing: 3mm 0; margin: 0 -3mm 6mm -3mm; }
-        .stats td {
-            width: 33%;
-            background-color: #FFFFFF;
-            border: 1px solid #E2E1ED;
-            border-radius: 3mm;
-            padding: 3mm 4mm;
-            vertical-align: top;
-        }
-        .stat-value { font-size: 17pt; font-weight: bold; color: #0042C7; line-height: 1.15; }
-        .stat-label { font-size: 7.5pt; color: #434655; text-transform: uppercase; letter-spacing: 0.8px; }
-
         /* ================= Section headings ================= */
-        h2.group {
-            font-size: 12pt;
-            font-weight: bold;
-            color: #191B23;
-            margin: 7mm 0 3mm 0;
-            padding-left: 3mm;
-            border-left: 1.2mm solid #0042C7;
-            page-break-after: avoid;
-        }
-        h2.group .count { color: #747686; font-weight: normal; }
-
         h3.section {
             font-size: 7.5pt;
             font-weight: bold;
             text-transform: uppercase;
             letter-spacing: 1px;
             color: #0042C7;
-            margin: 4.5mm 0 1.5mm 0;
+            margin: 3.5mm 0 1.2mm 0;
             page-break-after: avoid;
         }
 
@@ -166,9 +142,10 @@
             border-radius: 3mm 3mm 0 0;
             page-break-after: avoid;
         }
-        .record-head td { padding: 3.5mm 5mm; vertical-align: middle; }
+        .record-head td { padding: 3mm 5mm; vertical-align: middle; }
         .record-title { font-size: 13.5pt; font-weight: bold; color: #191B23; line-height: 1.25; margin-top: 1mm; }
         .record-date { text-align: right; white-space: nowrap; width: 32%; }
+        .record-date .caption { font-size: 6.8pt; font-weight: bold; color: #747686; text-transform: uppercase; letter-spacing: 0.8px; }
         .record-date .day { font-size: 10pt; font-weight: bold; color: #191B23; }
         .record-date .time { font-size: 8pt; color: #434655; }
         .record-body { padding: 1mm 5mm 4mm 5mm; }
@@ -211,13 +188,13 @@
             background-color: #FAF8FF;
             border: 1px solid #E2E1ED;
             border-radius: 2.5mm;
-            padding: 3mm 4mm;
+            padding: 2.5mm 4mm;
             page-break-inside: avoid;
         }
         .schema { width: 100%; border-collapse: collapse; }
         .schema td { vertical-align: top; padding: 0; }
-        .schema-figure { text-align: center; width: 34mm; padding-right: 3mm; }
-        .schema-figure svg { width: 30mm; height: 57mm; }
+        .schema-figure { text-align: center; width: 27mm; padding-right: 3mm; }
+        .schema-figure svg { width: 23mm; height: 43.9mm; }
         .schema-caption { font-size: 6.8pt; font-weight: bold; color: #747686; text-transform: uppercase; letter-spacing: 1px; margin-top: 1mm; }
         .schema-list { padding-left: 4mm; border-left: 1px solid #E2E1ED; }
         .tag {
@@ -267,30 +244,15 @@
             padding: 0.3mm 1.8mm;
         }
 
-        .sev { display: inline-block; font-size: 7pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.6px; border-radius: 5mm; padding: 0.4mm 2.5mm; }
-        .sev-mild     { color: #1B5E20; background-color: #DCF2DD; }
-        .sev-moderate { color: #A04100; background-color: #FFE3D1; }
-        .sev-severe   { color: #BA1A1A; background-color: #FFDAD6; }
-
-        .empty {
-            background-color: #FAF8FF;
-            border: 1px dashed #C3C5D7;
-            border-radius: 2.5mm;
-            padding: 4mm;
-            text-align: center;
-            color: #747686;
-            font-size: 8.5pt;
-        }
-
         .notice {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 6mm;
+            margin-top: 4mm;
             background-color: #F3F2FE;
             border-radius: 2.5mm;
             page-break-inside: avoid;
         }
-        .notice td { padding: 3mm 4mm; font-size: 7.5pt; color: #434655; vertical-align: top; }
+        .notice td { padding: 2.5mm 4mm; font-size: 7.5pt; color: #434655; vertical-align: top; }
         .notice .icon { width: 8mm; padding-right: 0; }
         .notice .icon span {
             display: inline-block;

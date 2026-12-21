@@ -3,14 +3,15 @@
 <head><title>Record fragment</title></head>
 <body>
 <!--
-    One medical record. Used by pdf/medical-record.html (single record) and pdf/medical-card.html (each record).
+    One medical record. Used by pdf/medical-record.html.
 
-    Expects `record` (PdfRecordView), all values pre-formatted by the service:
+    Expects `record` (PdfRecordView), all values pre-formatted by ExportPdfModelFactory:
       title, typeLabel,
       typeKey          lowercase MedicalRecordType, picks the chip colour (type-visit, type-lab_result, ...)
-      createdDate      e.g. "12 Dec 2026"
-      createdTime      e.g. "10:30"
-      updatedAt        nullable, e.g. "14 Dec 2026, 09:12"
+      dateCaption      "Visit date" (appointment date) or "Created" (no appointment)
+      date             e.g. "12 Dec 2026"
+      time             e.g. "10:30"
+      updatedAt        nullable, only set when the record was changed after creation
       doctorName, doctorSpecialization (nullable),
       diagnosis, description, recommendations (may be blank),
       bodyPartLabels   List<String>
@@ -28,8 +29,9 @@
                 <div class="record-title" th:text="${record.title}">Knee pain after running</div>
             </td>
             <td class="record-date">
-                <div class="day" th:text="${record.createdDate}">12 Dec 2026</div>
-                <div class="time" th:text="${record.createdTime}">10:30</div>
+                <div class="caption" th:text="${record.dateCaption}">Visit date</div>
+                <div class="day" th:text="${record.date}">12 Dec 2026</div>
+                <div class="time" th:text="${record.time}">10:30</div>
             </td>
         </tr>
     </table>
@@ -45,10 +47,11 @@
                     <span class="k">Specialization</span>
                     <span class="v" th:text="${record.doctorSpecialization ?: '—'}">Orthopedics</span>
                 </td>
-                <td>
+                <td th:if="${record.updatedAt != null}">
                     <span class="k">Last updated</span>
-                    <span class="v" th:text="${record.updatedAt ?: 'Not updated'}">Not updated</span>
+                    <span class="v" th:text="${record.updatedAt}">14 Dec 2026, 09:12</span>
                 </td>
+                <td th:unless="${record.updatedAt != null}"></td>
             </tr>
         </table>
 

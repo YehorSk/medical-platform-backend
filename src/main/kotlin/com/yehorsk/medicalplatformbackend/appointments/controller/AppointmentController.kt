@@ -15,7 +15,6 @@ import com.yehorsk.medicalplatformbackend.appointments.service.dto.response.Appo
 import com.yehorsk.medicalplatformbackend.common.api.config.IpRateLimit
 import com.yehorsk.medicalplatformbackend.common.domain.type.AppointmentId
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
-import org.springframework.http.ResponseEntity
 import jakarta.validation.Valid
 import org.springframework.data.web.PageableDefault
 import org.springframework.security.access.prepost.PreAuthorize
@@ -71,12 +70,12 @@ class AppointmentController(
     @PreAuthorize("hasRole('ROLE_DOCTOR') or hasRole('ROLE_PATIENT')")
     fun cancelAppointment(
         @PathVariable appointmentId: AppointmentId
-    ): ResponseEntity<ApiResponseWithData<AppointmentResponseDto>> {
+    ): ApiResponseWithData<AppointmentResponseDto> {
         val appointment = appointmentService.cancelAppointment(appointmentId)
-        return ResponseEntity.ok(ApiResponseWithData(
+        return ApiResponseWithData(
             data = appointment,
             message = "Appointment cancelled successfully"
-        ))
+        )
     }
 
     @PostMapping("/{appointmentId}/status")

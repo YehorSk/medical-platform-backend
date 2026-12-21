@@ -8,4 +8,6 @@ object MessageQueues {
     const val NOTIFICATION_AUDIT_LOG_EVENTS = "notification.audit.events"
     const val ATTACHMENT_SCAN = "attachment.scan"
     const val NOTIFICATION_ATTACHMENT_EVENTS = "notification.attachment.events"
+    const val EXPORT_GENERATE = "export.generate"
+    const val NOTIFICATION_EXPORT_EVENTS = "notification.export.events"
 }

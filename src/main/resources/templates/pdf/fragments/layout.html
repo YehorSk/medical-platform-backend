@@ -8,8 +8,9 @@
     generatedAt: pre-formatted string.
 -->
 <div class="footer" th:fragment="footer(generatedAt)">
-    <span class="conf">Confidential</span><span class="dot">·</span>Patient export<span class="dot">·</span>Generated
-    <span th:text="${generatedAt}">16 Dec 2026, 14:05</span>
+    <span class="conf">Confidential</span><span class="dot">·</span>
+    Patient export<span class="dot">·</span>
+    Generated <span th:text="${generatedAt}">16 Dec 2026, 14:05</span>
 </div>
 
 <!--
@@ -38,7 +39,7 @@
 </table>
 
 <!--
-    Closing notice. subject: what was exported, e.g. "record" or "medical card".
+    Closing notice. subject: what was exported, e.g. "record".
 -->
 <table class="notice" th:fragment="notice(subject)">
     <tr>

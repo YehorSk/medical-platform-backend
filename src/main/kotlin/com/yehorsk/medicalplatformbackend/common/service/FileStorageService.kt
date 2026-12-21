@@ -52,6 +52,17 @@ class FileStorageService(
 
     fun deleteFromMedicalFiles(fileId: UUID) = delete(filesBucket, filesKey(fileId))
 
+    // PDF exports: generated server-side (never user uploads), kept until they expire or are replaced
+    fun uploadExport(exportId: UUID, pdf: ByteArray) =
+        put(filesBucket, exportKey(exportId), pdf.inputStream(), pdf.size.toLong(), "application/pdf")
+
+    fun downloadExport(exportId: UUID): InputStream =
+        s3Client.getObject(
+            GetObjectRequest.builder().bucket(filesBucket).key(exportKey(exportId)).build()
+        )
+
+    fun deleteExport(exportId: UUID) = delete(filesBucket, exportKey(exportId))
+
     private fun put(bucket: String, key: String, input: InputStream, size: Long, contentType: String?) {
         s3Client.putObject(
             PutObjectRequest.builder()
@@ -69,5 +80,6 @@ class FileStorageService(
 
     private fun quarantineKey(id: UUID) = id.toString()
     private fun filesKey(id: UUID) = "attachments/$id"
+    private fun exportKey(id: UUID) = "exports/$id"
 
 }
