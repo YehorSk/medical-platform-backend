@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.doctor.controller
 
+import com.yehorsk.medicalplatformbackend.common.api.config.AllowedWithoutTerms
 import com.yehorsk.medicalplatformbackend.common.domain.type.DoctorId
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponse
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
@@ -40,6 +41,7 @@ class DoctorScheduleController(
     }
 
     @GetMapping("/{doctorId}")
+    @AllowedWithoutTerms
     @PreAuthorize("isAuthenticated()")
     fun getDoctorSchedule(
         @PathVariable doctorId: DoctorId
@@ -48,6 +50,7 @@ class DoctorScheduleController(
     }
 
     @GetMapping("/{doctorId}/available-days")
+    @AllowedWithoutTerms
     @PreAuthorize("isAuthenticated()")
     fun getAvailableWorkingDays(
         @PathVariable doctorId: DoctorId,
@@ -57,6 +60,7 @@ class DoctorScheduleController(
     }
 
     @GetMapping("/{doctorId}/available-times")
+    @AllowedWithoutTerms
     @PreAuthorize("isAuthenticated()")
     fun getAvailableTimes(
         @PathVariable doctorId: DoctorId,

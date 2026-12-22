@@ -2,6 +2,7 @@ package com.yehorsk.medicalplatformbackend.auth.service.dto.request
 
 import com.yehorsk.medicalplatformbackend.auth.service.validation.PasswordMatches
 import com.yehorsk.medicalplatformbackend.auth.service.validation.RoleMatches
+import jakarta.validation.constraints.AssertTrue
 import jakarta.validation.constraints.Email
 import com.yehorsk.medicalplatformbackend.auth.service.PasswordPolicy
 import jakarta.validation.constraints.NotBlank
@@ -27,5 +28,7 @@ data class RegisterRequestDto(
     val phone: String,
     @field:NotNull(message = "Role is required")
     var role: String,
-    val licenseNumber: String? = null
+    val licenseNumber: String? = null,
+    @field:AssertTrue(message = "Terms of Use must be accepted")
+    val termsAccepted: Boolean = false
 )

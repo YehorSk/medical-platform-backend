@@ -11,6 +11,7 @@ import com.yehorsk.medicalplatformbackend.chat.service.dto.ws.IncomingWebSocketM
 import com.yehorsk.medicalplatformbackend.chat.service.dto.ws.OutgoingWebSocketMessage
 import com.yehorsk.medicalplatformbackend.chat.service.dto.ws.OutgoingWebSocketMessageType
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.InvalidTokenException
+import com.yehorsk.medicalplatformbackend.auth.service.TermsService
 import com.yehorsk.medicalplatformbackend.chat.service.exceptions.types.ConversationNotActiveException
 import com.yehorsk.medicalplatformbackend.chat.service.exceptions.types.ConversationNotFoundException
 import com.yehorsk.medicalplatformbackend.common.domain.type.ConversationId
@@ -38,7 +39,8 @@ import java.util.concurrent.ConcurrentHashMap
 class ChatWebSocketHandler(
     private val messageService: MessageService,
     private val objectMapper: ObjectMapper,
-    private val jwtService: JwtService
+    private val jwtService: JwtService,
+    private val termsService: TermsService,
 ) : TextWebSocketHandler() {
 
     companion object {
@@ -68,6 +70,13 @@ class ChatWebSocketHandler(
         } catch (e: Exception) {
             logger.warn("Session {} closed: invalid token", session.id)
             session.close(CloseStatus.POLICY_VIOLATION.withReason("Authentication failed"))
+            return
+        }
+
+        // MVC interceptors don't run on the handshake, so the Terms gate is repeated here
+        if (!termsService.isAccepted(userId)) {
+            logger.info("Session {} closed: terms not accepted by user {}", session.id, userId)
+            session.close(CloseStatus.POLICY_VIOLATION.withReason("Terms not accepted"))
             return
         }
 

@@ -60,7 +60,8 @@ class DoctorSeeder(
                 lastName = lastName,
                 role = UserRole.DOCTOR,
                 title = "Dr.",
-                hasVerifiedEmail = true
+                hasVerifiedEmail = true,
+                termsAcceptedAt = Instant.now()
             )
             userRepository.save(doctorUser)
 

@@ -146,11 +146,6 @@ class ExportService(
         )
     }
 
-    /**
-     * Rows are never deleted: the PDF is removed from S3 and the job becomes DELETED (hidden from the user).
-     * If the S3 delete fails, the request fails and the status stays as it was, so the user can retry.
-     * A PENDING job can be deleted too: the worker drops the file it uploads when it sees the job is no longer PENDING.
-     */
     @Transactional
     fun delete(exportId: ExportJobId) {
         val user = currentUserProvider.getCurrentUserEntity()
@@ -163,7 +158,6 @@ class ExportService(
         )
     }
 
-    /** The user's own, still visible job. DELETED and REPLACED jobs answer 404, like a missing one. */
     private fun ownJob(user: UserEntity, exportId: ExportJobId): ExportJobEntity {
         val job = exportJobRepository.findById(exportId).orElse(null)
             ?.takeIf { it.status in ExportStatus.VISIBLE }

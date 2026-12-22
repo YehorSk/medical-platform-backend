@@ -12,4 +12,6 @@ interface UserRepository : JpaRepository<UserEntity, UserId> {
 
     fun findByEmail(email: String): UserEntity?
 
+    fun existsByIdAndTermsAcceptedAtIsNotNull(id: UserId): Boolean
+
 }

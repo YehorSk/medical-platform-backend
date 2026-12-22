@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.notification.controller
 
+import com.yehorsk.medicalplatformbackend.common.api.config.AllowedWithoutTerms
 import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.notification.controller.dto.DeviceTokenDto
 import com.yehorsk.medicalplatformbackend.notification.controller.dto.RegisterDeviceRequest
@@ -34,6 +35,7 @@ class DeviceTokenController(
     }
 
     @DeleteMapping("/{token}")
+    @AllowedWithoutTerms
     fun unregisterDeviceToken(
         @PathVariable("token") token: String
     ) {

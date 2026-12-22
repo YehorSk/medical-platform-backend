@@ -1,9 +1,10 @@
 package com.yehorsk.medicalplatformbackend.doctor.mappers
 
-import com.yehorsk.medicalplatformbackend.auth.service.mappers.toUserResponseDto
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.DoctorEntity
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.ClinicResponseDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorResponseDto
+import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorUserResponseDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.PatientHasDoctorResponseDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.SpecializationResponseDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.WorkplaceResponseDto
@@ -15,7 +16,7 @@ fun DoctorEntity.toDoctorResponseDto(getUser: Boolean = true): DoctorResponseDto
         id = this.id,
         licenseNumber = this.licenseNumber,
         createdAt = this.createdAt,
-        user = if (getUser) this.user?.toUserResponseDto() else null,
+        user = if (getUser) this.user?.toDoctorUserResponseDto() else null,
         approved = this.approved,
         description = this.description,
         specialization = this.specialization?.let { spec ->
@@ -49,4 +50,13 @@ fun PatientHasDoctorEntity.toPatientHasDoctorResponseDto() = PatientHasDoctorRes
     initiatedBy = initiatedBy,
     createdAt = createdAt.toString(),
     updatedAt = updatedAt.toString()
+)
+
+fun UserEntity.toDoctorUserResponseDto() = DoctorUserResponseDto(
+    id = id!!,
+    title = title ?: "",
+    firstName = firstName,
+    lastName = lastName,
+    email = email,
+    phone = phone ?: ""
 )

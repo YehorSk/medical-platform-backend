@@ -11,6 +11,7 @@ import com.yehorsk.medicalplatformbackend.auth.exceptions.types.WeakPasswordExce
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.WrongCurrentPasswordException
 import com.yehorsk.medicalplatformbackend.auth.service.PasswordPolicy
 import com.yehorsk.medicalplatformbackend.auth.service.PasswordResetService
+import com.yehorsk.medicalplatformbackend.auth.service.TermsService
 import com.yehorsk.medicalplatformbackend.common.infra.EventPublisher
 import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
@@ -48,7 +49,8 @@ class UserServiceChangePasswordTest {
         authEventService = audit,
         passwordPolicy = PasswordPolicy(emptySet()),
         passwordResetService = resetService,
-        eventPublisher = mock(EventPublisher::class.java)
+        eventPublisher = mock(EventPublisher::class.java),
+        termsService = mock(TermsService::class.java)
     )
 
     private fun change(currentPassword: String, newPassword: String) =

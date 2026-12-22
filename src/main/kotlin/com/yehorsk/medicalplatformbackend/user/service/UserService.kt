@@ -10,6 +10,7 @@ import com.yehorsk.medicalplatformbackend.auth.exceptions.types.WeakPasswordExce
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.WrongCurrentPasswordException
 import com.yehorsk.medicalplatformbackend.auth.service.PasswordPolicy
 import com.yehorsk.medicalplatformbackend.auth.service.PasswordResetService
+import com.yehorsk.medicalplatformbackend.auth.service.TermsService
 import com.yehorsk.medicalplatformbackend.common.domain.events.user.UserEvent
 import com.yehorsk.medicalplatformbackend.common.infra.EventPublisher
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.UserDoesNotExistException
@@ -38,6 +39,7 @@ class UserService(
     private val passwordPolicy: PasswordPolicy,
     private val passwordResetService: PasswordResetService,
     private val eventPublisher: EventPublisher,
+    private val termsService: TermsService,
 ) {
 
     private val logger = LoggerFactory.getLogger(UserService::class.java)
@@ -48,6 +50,25 @@ class UserService(
         val user = userRepository.findUserEntityById(userId)
             ?: throw UserDoesNotExistException()
         return ApiResponseWithData(data = user.toUserResponseDto())
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    @Transactional
+    fun acceptTerms(): ApiResponseWithData<UserResponseDto> {
+        val userId = userProvider.getCurrentUserId()
+        val user = userRepository.findUserEntityById(userId)
+            ?: throw UserDoesNotExistException()
+
+        // Idempotent: a repeated call keeps the first timestamp and writes no second audit entry
+        if (termsService.markAccepted(user)) {
+            userRepository.save(user)
+            termsService.recordAcceptedAfterCommit(userId)
+        }
+
+        return ApiResponseWithData(
+            data = user.toUserResponseDto(),
+            message = "Terms accepted"
+        )
     }
 
     @PreAuthorize("isAuthenticated()")

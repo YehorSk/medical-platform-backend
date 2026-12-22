@@ -15,6 +15,7 @@ class InvalidResetCodeException : AppException("INVALID_RESET_CODE",HttpStatus.B
 class TooManyAttemptsException : AppException("TOO_MANY_ATTEMPTS",HttpStatus.TOO_MANY_REQUESTS,"Too many failed attempts, please request a new code")
 class TooManyRequestsException : AppException("TOO_MANY_REQUESTS",HttpStatus.TOO_MANY_REQUESTS,"Too many requests, please try again later")
 class EmailNotVerifiedException : AppException("EMAIL_NOT_VERIFIED",HttpStatus.FORBIDDEN,"Email is not verified")
+class TermsAcceptanceRequiredException : AppException("TERMS_ACCEPTANCE_REQUIRED",HttpStatus.FORBIDDEN,"Terms of Use must be accepted")
 // The rule name is the only detail; the password itself is never included
 class WeakPasswordException(val rule: PasswordPolicy.Rule) : AppException("WEAK_PASSWORD",HttpStatus.BAD_REQUEST,"Password does not meet requirements: ${rule.name}")
 // 400, not 401, so clients don't treat a mistyped password as an expired session

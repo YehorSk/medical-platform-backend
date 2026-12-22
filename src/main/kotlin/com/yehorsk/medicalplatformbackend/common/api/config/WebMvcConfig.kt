@@ -9,6 +9,7 @@ import tools.jackson.databind.json.JsonMapper
 @Component
 class WebMvcConfig(
     private val ipRateLimitInterceptor: IpRateLimitInterceptor,
+    private val termsAcceptanceInterceptor: TermsAcceptanceInterceptor,
     private val jsonMapper: JsonMapper,
 ): WebMvcConfigurer {
 
@@ -16,9 +17,11 @@ class WebMvcConfig(
         registry
             .addInterceptor(ipRateLimitInterceptor)
             .addPathPatterns("/api/**")
+        registry
+            .addInterceptor(termsAcceptanceInterceptor)
+            .addPathPatterns("/api/**")
     }
 
-    // Added last, so every built-in converter keeps priority and this only kicks in when nothing else can read the part
     override fun extendMessageConverters(converters: MutableList<HttpMessageConverter<*>>) {
         converters.add(OctetStreamJsonPartConverter(jsonMapper))
     }

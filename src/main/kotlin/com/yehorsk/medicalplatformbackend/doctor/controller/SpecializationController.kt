@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.doctor.controller
 
+import com.yehorsk.medicalplatformbackend.common.api.config.AllowedWithoutTerms
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponse
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
 import com.yehorsk.medicalplatformbackend.common.domain.type.SpecializationId
@@ -24,10 +25,12 @@ class SpecializationController(
 ) {
 
     @GetMapping
+    @AllowedWithoutTerms
     @PreAuthorize("isAuthenticated()")
     fun getAll(): ApiResponseWithData<List<SpecializationResponseDto>> = specializationService.getAll()
 
     @GetMapping("/{id}")
+    @AllowedWithoutTerms
     @PreAuthorize("isAuthenticated()")
     fun getById(@PathVariable id: SpecializationId): ApiResponseWithData<SpecializationResponseDto> =
         specializationService.getById(id)

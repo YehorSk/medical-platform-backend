@@ -15,5 +15,6 @@ data class UserResponseDto(
     val address: String = "",
     val title: String = "",
     val emergencyContactName: String = "",
-    val emergencyContactPhone: String = ""
+    val emergencyContactPhone: String = "",
+    val termsAccepted: Boolean = false
 )

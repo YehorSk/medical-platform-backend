@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.auth.database.seeder
 
+import java.time.Instant
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
@@ -67,7 +68,8 @@ class UserSeeder(
                     firstName = firstName,
                     lastName = lastName,
                     role = UserRole.PATIENT,
-                    hasVerifiedEmail = true
+                    hasVerifiedEmail = true,
+                    termsAcceptedAt = Instant.now()
                 )
             )
             val medicalCard = medicalCardRepository.save(randomMedicalCard(patient))
@@ -97,7 +99,8 @@ class UserSeeder(
             firstName = "Admin",
             lastName = "User",
             role = UserRole.ADMIN,
-            hasVerifiedEmail = true
+            hasVerifiedEmail = true,
+            termsAcceptedAt = Instant.now()
         )
         userRepository.save(admin)
     }

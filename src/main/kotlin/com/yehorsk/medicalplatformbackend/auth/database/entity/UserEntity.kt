@@ -58,6 +58,9 @@ class UserEntity(
     @Column(name = "has_verified_email", nullable = false)
     var hasVerifiedEmail: Boolean = false,
 
+    @Column(name = "terms_accepted_at", nullable = true)
+    var termsAcceptedAt: Instant? = null,
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     var role: UserRole = UserRole.PATIENT,

@@ -1,6 +1,7 @@
 package com.yehorsk.medicalplatformbackend.user
 
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.UserResponseDto
+import com.yehorsk.medicalplatformbackend.common.api.config.AllowedWithoutTerms
 import com.yehorsk.medicalplatformbackend.common.api.config.IpRateLimit
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponse
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
@@ -22,8 +23,15 @@ class UserController(
 ) {
 
     @GetMapping("/me")
+    @AllowedWithoutTerms
     fun me(): ApiResponseWithData<UserResponseDto> {
         return userService.me()
+    }
+
+    @PostMapping("/accept-terms")
+    @AllowedWithoutTerms
+    fun acceptTerms(): ApiResponseWithData<UserResponseDto> {
+        return userService.acceptTerms()
     }
 
     @PostMapping("/update")
@@ -32,6 +40,7 @@ class UserController(
     }
 
     @PostMapping("/change-password")
+    @AllowedWithoutTerms
     @IpRateLimit(
         requests = 10,
         duration = 1L,

@@ -53,7 +53,8 @@ class AuthService(
     private val eventPublisher: EventPublisher,
     private val pushNotificationService: PushNotificationService,
     private val authEventService: AuthEventService,
-    private val passwordPolicy: PasswordPolicy
+    private val passwordPolicy: PasswordPolicy,
+    private val termsService: TermsService,
 ) {
 
     @Transactional
@@ -72,6 +73,7 @@ class AuthService(
             lastName = request.lastName,
             role = request.role.toUserRole()
         )
+        termsService.markAccepted(user)
 
         if (request.role.toUserRole() == UserRole.DOCTOR) {
 
@@ -95,6 +97,7 @@ class AuthService(
         userRepository.save(user)
         medicalCard.patient = user
         medicalCardRepository.save(medicalCard)
+        termsService.recordAcceptedAfterCommit(user.id!!)
 
         val (token, _) = emailVerificationService.generateVerificationToken(user.email)
 
