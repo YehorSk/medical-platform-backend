@@ -25,7 +25,10 @@ sealed interface ScanResult {
     data class Infected(val signature: String) : ScanResult
 }
 
-class ClamAvException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+open class ClamAvException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+
+/** No verdict because clamd is down, restarting or not responding; the same file can be scanned again later. */
+class ClamAvUnavailableException(message: String, cause: Throwable? = null) : ClamAvException(message, cause)
 
 @Component
 class ClamAvClient(
@@ -57,7 +60,7 @@ class ClamAvClient(
         } catch (e: ClamAvException) {
             throw e
         } catch (e: IOException) {
-            throw ClamAvException("ClamAV communication failed: ${e.message}", e)
+            throw ClamAvUnavailableException("ClamAV communication failed: ${e.message}", e)
         }
     }
 
@@ -87,6 +90,8 @@ class ClamAvClient(
         reply.endsWith("FOUND") -> ScanResult.Infected(
             reply.removePrefix("stream:").removeSuffix("FOUND").trim()
         )
+        // Connection closed without an answer, e.g. clamd is still starting behind Docker's port proxy
+        reply.isEmpty() -> throw ClamAvUnavailableException("ClamAV closed the connection without a reply")
         else -> throw ClamAvException("ClamAV returned an error: $reply")
     }
 }

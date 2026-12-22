@@ -4,6 +4,7 @@ import com.yehorsk.medicalplatformbackend.common.domain.events.attachment.Attach
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordAttachmentId
 import com.yehorsk.medicalplatformbackend.common.infra.EventPublisher
 import com.yehorsk.medicalplatformbackend.common.infra.antivirus.ClamAvClient
+import com.yehorsk.medicalplatformbackend.common.infra.antivirus.ClamAvUnavailableException
 import com.yehorsk.medicalplatformbackend.common.infra.antivirus.ScanResult
 import com.yehorsk.medicalplatformbackend.common.service.FileStorageService
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.AttachmentStatus
@@ -64,11 +65,20 @@ class AttachmentScanService(
             }
         }
 
+        if (lastError is ClamAvUnavailableException && attachment.scanAttempts < MAX_TOTAL_ATTEMPTS) {
+            attachmentRepository.save(attachment)
+            logger.warn(
+                "ClamAV unavailable, attachment {} stays PENDING_SCAN ({}/{} total attempts)",
+                attachmentId, attachment.scanAttempts, MAX_TOTAL_ATTEMPTS
+            )
+            return
+        }
+
         attachment.status = AttachmentStatus.SCAN_FAILED
         attachment.scannedAt = Instant.now()
         attachmentRepository.save(attachment)
         notifyScanFailed(attachment)
-        logger.error("Attachment {} scan failed after {} attempts, left in quarantine", attachmentId, MAX_ATTEMPTS, lastError)
+        logger.error("Attachment {} scan failed after {} attempts, left in quarantine", attachmentId, attachment.scanAttempts, lastError)
     }
 
     private fun notifyScanFailed(attachment: MedicalRecordAttachmentEntity) {
@@ -94,6 +104,7 @@ class AttachmentScanService(
 
     companion object {
         private const val MAX_ATTEMPTS = 3
+        internal const val MAX_TOTAL_ATTEMPTS = 36
         private const val BACKOFF_MS = 2_000L
         private const val SWEEP_INTERVAL_MS = 5 * 60 * 1000L
         private val STALE_AFTER: Duration = Duration.ofMinutes(10)
