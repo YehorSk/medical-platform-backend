@@ -57,6 +57,6 @@ class MessageEntity(
     var sender: UserEntity,
     @CreationTimestamp
     var createdAt: Instant = Instant.now(),
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "TEXT")
     var content: String,
 )
