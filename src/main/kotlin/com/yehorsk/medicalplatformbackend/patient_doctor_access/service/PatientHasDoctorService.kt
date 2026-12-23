@@ -1,19 +1,18 @@
 package com.yehorsk.medicalplatformbackend.patient_doctor_access.service
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
+import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
 import com.yehorsk.medicalplatformbackend.common.domain.type.PatientHasDoctorId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
-import com.yehorsk.medicalplatformbackend.common.exceptions.types.AccessDeniedException
 import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.AccessStatus
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.PatientHasDoctorEntity
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.repository.PatientHasDoctorRepository
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.AccessAlreadyApprovedException
-import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.AccessRequestAlreadyExistsException
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.DoctorNotFoundException
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.PatientNotFoundException
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.RelationDoesNotExistException
-import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.dto.response.PatientHasDoctorResponse
-import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.mappers.toPatientHasDoctorResponse
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.chat.database.entity.ConversationEntity
@@ -23,7 +22,7 @@ import org.springframework.context.ApplicationEventPublisher
 import com.yehorsk.medicalplatformbackend.doctor.mappers.toPatientHasDoctorResponseDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.PatientHasDoctorResponseDto
 import com.yehorsk.medicalplatformbackend.medical_card.database.repository.MedicalCardRepository
-import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.AccessAlreadyRejectedException
+import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.AccessNotApprovedException
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
 import com.yehorsk.medicalplatformbackend.medical_card.database.entity.BloodType
 import com.yehorsk.medicalplatformbackend.medical_card.database.entity.Gender
@@ -33,10 +32,8 @@ import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.dto.requ
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.dto.response.MyPatientSummaryDto
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.mappers.toMyPatientSummaryDto
 import jakarta.transaction.Transactional
-import org.slf4j.LoggerFactory
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
-import org.springframework.data.jpa.domain.Specification
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.stereotype.Service
 
@@ -47,140 +44,79 @@ class PatientHasDoctorService(
     private val userRepository: UserRepository,
     private val currentUserProvider: CurrentUserProvider,
     private val conversationRepository: ConversationRepository,
-    private val applicationEventPublisher: ApplicationEventPublisher
+    private val applicationEventPublisher: ApplicationEventPublisher,
+    private val auditLogService: AuditLogService
 ) {
 
-    private val logger = LoggerFactory.getLogger(PatientHasDoctorService::class.java)
-
+    /** Only the patient decides who sees their data: access is given directly, there are no requests to approve. */
     @Transactional
     @PreAuthorize("hasRole('ROLE_PATIENT')")
-    fun patientRequestDoctor(doctorId: UserId) : PatientHasDoctorResponseDto {
-        val patientId = currentUserProvider.getCurrentUserId()
-        logger.debug("*** patientRequestDoctor => patientId: {}, doctorId: {}", patientId, doctorId)
-        return createAccessRequest(patientId, doctorId, UserRole.PATIENT)
-    }
-
-    @Transactional
-    @PreAuthorize("hasRole('ROLE_DOCTOR')")
-    fun doctorRequestPatient(patientId: UserId) : PatientHasDoctorResponseDto {
-        val doctorId = currentUserProvider.getCurrentUserId()
-        logger.debug("*** doctorRequestPatient => patientId: {}, doctorId: {}", patientId, doctorId)
-        return createAccessRequest(patientId, doctorId, UserRole.DOCTOR)
-    }
-
-    @Transactional
-    @PreAuthorize("hasRole('ROLE_PATIENT')")
-    fun patientGiveAccessToDoctor(doctorId: UserId) : PatientHasDoctorResponseDto {
-        val patientId = currentUserProvider.getCurrentUserId()
-        logger.debug("*** patientGiveAccessToDoctor => patientId: {}, doctorId: {}", patientId, doctorId)
-        return createAccessRequest(patientId, doctorId, UserRole.PATIENT, AccessStatus.APPROVED)
-    }
-
-    private fun createAccessRequest(
-        patientId: UserId,
-        doctorId: UserId,
-        userRole: UserRole,
-        status: AccessStatus = AccessStatus.PENDING
-    ): PatientHasDoctorResponseDto {
+    fun patientGiveAccessToDoctor(doctorId: UserId): PatientHasDoctorResponseDto {
+        val patient = currentUserProvider.getCurrentUserEntity()
+        val patientId = patient.id!!
         val medicalCard = medicalCardRepository.findMedicalCardEntityByPatientId(patientId)
             ?: throw PatientNotFoundException()
-        val patient = userRepository.findUserEntityById(patientId)
-            ?: throw PatientNotFoundException()
+        // Unknown, unapproved and non-doctor accounts all look the same to the caller
         val doctor = userRepository.findUserEntityById(doctorId)
+            ?.takeIf { it.role == UserRole.DOCTOR && it.doctor?.approved == true }
             ?: throw DoctorNotFoundException()
 
         val existing = repository.getRelation(patientId, doctorId)
+        if (existing?.isApproved() == true) throw AccessAlreadyApprovedException()
 
-        val saved = if(existing != null) {
-            when (existing.status) {
-                AccessStatus.PENDING -> {
-                    throw AccessRequestAlreadyExistsException()
-                }
-                AccessStatus.APPROVED -> {
-                    throw AccessAlreadyApprovedException()
-                }
-                AccessStatus.REJECTED,
-                AccessStatus.REVOKED -> {
-                    existing.status = status
-                    existing.initiatedBy = userRole
-                    repository.save(existing)
-                }
-            }
-        }else{
+        val relation = if (existing != null) {
+            existing.approve()
+            existing.initiatedBy = UserRole.PATIENT
+            existing
+        } else {
             conversationRepository.saveAndFlush(
                 ConversationEntity(
                     doctor = doctor,
                     patient = patient
                 )
             )
-            repository.save(
-                PatientHasDoctorEntity(
-                    medicalCard = medicalCard,
-                    doctor = doctor,
-                    initiatedBy = userRole,
-                    status = status
-                )
+            PatientHasDoctorEntity(
+                medicalCard = medicalCard,
+                doctor = doctor,
+                initiatedBy = UserRole.PATIENT,
+                status = AccessStatus.APPROVED
             )
         }
 
+        // Flush now: a failed write must fail before the SUCCESS audit row (written in its own transaction)
+        val saved = repository.saveAndFlush(relation)
+        auditLogService.record(
+            patient, medicalCard, AuditLogAction.UPDATE, AuditLogOutcome.SUCCESS,
+            "Gave access to doctor $doctorId"
+        )
         return saved.toPatientHasDoctorResponseDto()
     }
 
     @Transactional
     @PreAuthorize("hasRole('ROLE_PATIENT')")
-    fun approveAccess(relationId: PatientHasDoctorId) : PatientHasDoctorResponseDto{
-        val userId = currentUserProvider.getCurrentUserId()
-        val relation = repository.findRelationByIdAndPatientId(patientHasDoctorId = relationId, patientId = userId)
-            ?: throw RelationDoesNotExistException()
+    fun revokeAccess(relationId: PatientHasDoctorId): PatientHasDoctorResponseDto {
+        val patient = currentUserProvider.getCurrentUserEntity()
+        val patientId = patient.id!!
+        val relation = repository.findById(relationId).orElseThrow { RelationDoesNotExistException() }
 
-        if(relation.status == AccessStatus.APPROVED) {
-            throw AccessAlreadyApprovedException()
+        // Someone else's relation looks like a missing one
+        if (relation.medicalCard.patient?.id != patientId) {
+            auditLogService.record(
+                patient, relation.medicalCard, AuditLogAction.UPDATE, AuditLogOutcome.DENIED,
+                "Attempted to revoke access $relationId of another patient"
+            )
+            throw RelationDoesNotExistException()
         }
+        if (!relation.canRevoke()) throw AccessNotApprovedException()
 
-        relation.approve()
-        return relation.toPatientHasDoctorResponseDto()
-    }
+        relation.revoke()
+        val saved = repository.saveAndFlush(relation)
+        val doctorId = saved.doctor.id!!
+        auditLogService.record(
+            patient, saved.medicalCard, AuditLogAction.UPDATE, AuditLogOutcome.SUCCESS,
+            "Revoked access of doctor $doctorId"
+        )
 
-    @Transactional
-    @PreAuthorize("hasRole('ROLE_PATIENT')")
-    fun rejectAccess(relationId: PatientHasDoctorId) : PatientHasDoctorResponseDto{
-        val userId = currentUserProvider.getCurrentUserId()
-        val relation = repository.findRelationByIdAndPatientId(patientHasDoctorId = relationId, patientId = userId)
-            ?: throw RelationDoesNotExistException()
-
-        if(relation.status == AccessStatus.REJECTED) {
-            throw AccessAlreadyRejectedException()
-        }
-
-        relation.reject()
-        return relation.toPatientHasDoctorResponseDto()
-    }
-
-    @Transactional
-    @PreAuthorize("hasRole('ROLE_PATIENT')")
-    fun revokeAccess(relationId: PatientHasDoctorId) : PatientHasDoctorResponseDto{
-        val userId = currentUserProvider.getCurrentUserId()
-        val relation = repository.findRelationByIdAndPatientId(patientHasDoctorId = relationId, patientId = userId)
-            ?: throw RelationDoesNotExistException()
-        val user = currentUserProvider.getCurrentUserEntity()
-        when (user.role) {
-            UserRole.DOCTOR -> {
-                if (relation.doctor.id != user.id) {
-                    throw AccessDeniedException()
-                }
-                relation.revoke()
-            }
-            UserRole.PATIENT -> {
-                if (relation.medicalCard.patient!!.id != user.id) {
-                    throw AccessDeniedException()
-                }
-                relation.revoke()
-            }
-            else -> throw AccessDeniedException()
-        }
-
-        val doctorId = relation.doctor.id!!
-        val patientId = relation.medicalCard.patient!!.id!!
         conversationRepository.findByDoctorIdAndPatientId(doctorId, patientId)?.let { conversation ->
             applicationEventPublisher.publishEvent(
                 ConversationAccessRevokedEvent(
@@ -190,55 +126,8 @@ class PatientHasDoctorService(
             )
         }
 
-        return relation.toPatientHasDoctorResponseDto()
+        return saved.toPatientHasDoctorResponseDto()
     }
-
-    @Transactional
-    @PreAuthorize("hasRole('ROLE_DOCTOR')")
-    fun getPendingRequestsForDoctor(): List<PatientHasDoctorResponse>{
-        val doctorId = currentUserProvider.getCurrentUserId()
-        return findRelations(
-            PatientHasDoctorSpecification.hasDoctor(doctorId)
-                .and(PatientHasDoctorSpecification.hasStatus(AccessStatus.PENDING))
-        )
-    }
-
-    @Transactional
-    @PreAuthorize("hasRole('ROLE_DOCTOR') or hasRole('ROLE_PATIENT')")
-    fun getAllRequests(): List<PatientHasDoctorResponse>{
-        val user = currentUserProvider.getCurrentUserEntity()
-        val spec = when (user.role) {
-            UserRole.DOCTOR -> PatientHasDoctorSpecification.hasDoctor(user.id!!)
-            UserRole.PATIENT -> PatientHasDoctorSpecification.hasPatient(user.id!!)
-            else -> throw AccessDeniedException()
-        }
-        return findRelations(spec)
-    }
-
-    @Transactional
-    @PreAuthorize("hasRole('ROLE_PATIENT')")
-    fun getMyDoctors(): List<PatientHasDoctorResponse>{
-        val patientId = currentUserProvider.getCurrentUserId()
-        return findRelations(
-            PatientHasDoctorSpecification.hasPatient(patientId)
-                .and(PatientHasDoctorSpecification.hasStatus(AccessStatus.APPROVED))
-        )
-    }
-
-    @Transactional
-    @PreAuthorize("hasRole('ROLE_PATIENT')")
-    fun getPendingDoctors(): List<PatientHasDoctorResponse>{
-        val patientId = currentUserProvider.getCurrentUserId()
-        return findRelations(
-            PatientHasDoctorSpecification.hasPatient(patientId)
-                .and(PatientHasDoctorSpecification.hasStatus(AccessStatus.PENDING))
-        )
-    }
-
-    // Newest relations first, so the order is stable between calls
-    private fun findRelations(spec: Specification<PatientHasDoctorEntity>): List<PatientHasDoctorResponse> =
-        repository.findAll(spec, Sort.by(Sort.Direction.DESC, "createdAt"))
-            .map { it.toPatientHasDoctorResponse() }
 
     @Transactional
     @PreAuthorize("hasRole('ROLE_DOCTOR')")

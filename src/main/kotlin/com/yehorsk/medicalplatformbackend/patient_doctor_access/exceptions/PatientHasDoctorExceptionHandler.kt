@@ -2,7 +2,7 @@ package com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions
 
 import com.yehorsk.medicalplatformbackend.common.domain.exceptions.toResponse
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.AccessAlreadyApprovedException
-import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.AccessRequestAlreadyExistsException
+import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.AccessNotApprovedException
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.PatientNotFoundException
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.RelationDoesNotExistException
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.DoctorNotFoundException
@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 @RestControllerAdvice
 class PatientHasDoctorExceptionHandler {
 
-    @ExceptionHandler(AccessRequestAlreadyExistsException::class)
-    fun onAccessRequestAlreadyExist(e: AccessRequestAlreadyExistsException, request: HttpServletRequest) =
+    @ExceptionHandler(AccessNotApprovedException::class)
+    fun onAccessNotApproved(e: AccessNotApprovedException, request: HttpServletRequest) =
         e.toResponse(request)
 
     @ExceptionHandler(AccessAlreadyApprovedException::class)

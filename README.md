@@ -62,3 +62,28 @@ Open http://localhost:5540 and add a database. Because RedisInsight runs inside 
 ## Configuration
 
 All settings are in `src/main/resources/application.properties`. Credentials there are for local development only.
+
+## Access to patient data
+
+A doctor sees nothing of a patient's data without an **`APPROVED`** entry in `patient_doctor_access`. `PENDING`, `REJECTED`, `REVOKED` and no entry at all mean no access. Having written a medical record gives no rights of its own: when the patient revokes access, the doctor also loses their own records and files for that patient. The patient always sees all of their own data.
+
+| Data | Patient | Doctor with `APPROVED` | Doctor without `APPROVED` |
+|---|---|---|---|
+| Medical card | own | read | 404 |
+| Medical records: list, read | own | all records of the card | 404 |
+| Medical records: create | — | for their own appointment | 404 |
+| Attachments: list, download | own | all files of the card | 404 |
+| Attachments: add | — | to records they wrote | 404 |
+| Chat: send | if the doctor is `APPROVED` | yes | rejected |
+| Chat: history, open conversation | always | yes | 404 |
+| Chat: conversation list | all, with `active` flag | all, with last message | listed with `active: false`, no last message |
+| Appointments | own | own | own (time, patient name, status), without the medical card |
+
+Appointments stay visible so the doctor can confirm or decline a booking request; the medical card inside an appointment is returned only with `APPROVED` access.
+
+Rules for every access path:
+
+- **Denied looks like missing.** A denied request gets the same 404 as a resource that doesn't exist, so the response never reveals whether a patient, record or file exists.
+- **Every attempt is audited.** Reads, writes and denied attempts on medical cards, records and attachments are written to `audit_logs` (`SUCCESS`, `DENIED`, `FAILED`). Audit details hold IDs only, never medical content, filenames or search text; patients see these entries in their access history.
+- **The server decides the scope.** List and search endpoints always restrict to the card the caller may see; request filters can only narrow the result.
+- The single check for doctors is `MedicalCardEntity.isApprovedFor(doctorId)` (`medical_records/service/MedicalRecordAccess.kt`); chat uses `PatientHasDoctorEntity.isApproved()`.

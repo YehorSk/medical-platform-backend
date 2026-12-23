@@ -21,14 +21,6 @@ object PatientHasDoctorSpecification {
             cb.equal(root.get<UserEntity>("doctor").get<UserId>("id"), doctorId)
         }
 
-    fun hasPatient(patientId: UserId): Specification<PatientHasDoctorEntity> =
-        Specification { root, _, cb ->
-            cb.equal(
-                root.get<MedicalCardEntity>("medicalCard").get<UserEntity>("patient").get<UserId>("id"),
-                patientId
-            )
-        }
-
     fun hasStatus(status: AccessStatus): Specification<PatientHasDoctorEntity> =
         Specification { root, _, cb ->
             cb.equal(root.get<AccessStatus>("status"), status)

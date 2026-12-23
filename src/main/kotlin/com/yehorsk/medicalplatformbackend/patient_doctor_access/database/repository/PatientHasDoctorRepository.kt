@@ -6,7 +6,6 @@ import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.PatientHasDoctorEntity
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
-import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
@@ -22,10 +21,6 @@ interface PatientHasDoctorRepository:
     // Card and patient are loaded with the page because every list item shows the patient's name
     @EntityGraph(attributePaths = ["medicalCard", "medicalCard.patient"])
     override fun findAll(spec: Specification<PatientHasDoctorEntity>, pageable: Pageable): Page<PatientHasDoctorEntity>
-
-    // Request lists show the card, its patient and the doctor for every item
-    @EntityGraph(attributePaths = ["medicalCard", "medicalCard.patient", "doctor"])
-    override fun findAll(spec: Specification<PatientHasDoctorEntity>, sort: Sort): List<PatientHasDoctorEntity>
 
     @Query(
         """
@@ -66,19 +61,6 @@ interface PatientHasDoctorRepository:
     fun getRelation(
         @Param("patientId") patientId: UserId,
         @Param("doctorId") doctorId: UserId
-    ): PatientHasDoctorEntity?
-
-    @Query(
-        """
-    SELECT phd
-    FROM PatientHasDoctorEntity phd
-    WHERE phd.medicalCard.patient.id = :patientId
-      AND phd.id = :patientHasDoctorId
-    """
-    )
-    fun findRelationByIdAndPatientId(
-        @Param("patientId") patientId: UserId,
-        @Param("patientHasDoctorId") patientHasDoctorId: PatientHasDoctorId
     ): PatientHasDoctorEntity?
 
     fun existsByMedicalCardIdAndDoctorId(

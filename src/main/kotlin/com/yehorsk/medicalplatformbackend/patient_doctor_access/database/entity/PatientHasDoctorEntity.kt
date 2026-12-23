@@ -62,13 +62,7 @@ class PatientHasDoctorEntity(
         status = AccessStatus.REVOKED
     }
 
-    fun reject() {
-        status = AccessStatus.REJECTED
-    }
-
     fun canApprove(): Boolean = status == AccessStatus.PENDING
-
-    fun canReject(): Boolean = status == AccessStatus.PENDING
 
     fun canRevoke(): Boolean = status == AccessStatus.APPROVED
 
