@@ -1,5 +1,11 @@
 package com.yehorsk.medicalplatformbackend.chat.service
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
+import com.yehorsk.medicalplatformbackend.common.domain.type.ConversationId
+import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditClient
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
+import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.chat.database.entity.MessageEntity
 import com.yehorsk.medicalplatformbackend.chat.database.repository.ConversationRepository
@@ -24,21 +30,27 @@ class MessageService(
     private val messageRepository: MessageRepository,
     private val userRepository: UserRepository,
     private val patientHasDoctorRepository: PatientHasDoctorRepository,
-    private val eventPublisher: EventPublisher
+    private val eventPublisher: EventPublisher,
+    private val auditLogService: AuditLogService
 ) {
 
     @Transactional
     @CacheEvict(value = ["messages"], key = "#request.conversationId")
-    fun sendMessage(senderId: UserId, request: SendMessageRequestDto): SentMessage {
+    fun sendMessage(senderId: UserId, request: SendMessageRequestDto, client: AuditClient? = null): SentMessage {
         val conversation = conversationRepository
             .findConversationEntityByParticipantId(request.conversationId, senderId)
-            ?: throw ConversationNotFoundException()
+            ?: run {
+                conversationRepository.findPatientIdById(request.conversationId)
+                    ?.let { auditDenied(senderId, it, request.conversationId, client) }
+                throw ConversationNotFoundException()
+            }
 
         val relation = patientHasDoctorRepository.getRelation(
             patientId = conversation.patient.id!!,
             doctorId = conversation.doctor.id!!
         )
         if (relation?.isApproved() != true) {
+            auditDenied(senderId, conversation.patient.id!!, request.conversationId, client)
             throw ConversationNotActiveException()
         }
 
@@ -58,6 +70,12 @@ class MessageService(
 
         val doctorId = conversation.doctor.id!!
         val patientId = conversation.patient.id!!
+
+        auditLogService.recordForPatient(
+            senderId, patientId, AuditLogAction.CREATE, AuditSubject.CONVERSATION, AuditLogOutcome.SUCCESS,
+            "Sent message ${message.id} in conversation ${request.conversationId}", client
+        )
+
         val recipientId = if (senderId == doctorId) patientId else doctorId
 
         eventPublisher.publishAfterCommit(
@@ -71,6 +89,12 @@ class MessageService(
 
         return SentMessage(message.toMessageResponseDto(), listOf(doctorId, patientId))
     }
+
+    private fun auditDenied(senderId: UserId, patientId: UserId, conversationId: ConversationId, client: AuditClient?) =
+        auditLogService.recordForPatient(
+            senderId, patientId, AuditLogAction.CREATE, AuditSubject.CONVERSATION, AuditLogOutcome.DENIED,
+            "Attempted to send a message in conversation $conversationId without access", client
+        )
 }
 
 data class SentMessage(

@@ -1,5 +1,7 @@
 package com.yehorsk.medicalplatformbackend.auth.service
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
+import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.InvalidCredentialsException
@@ -24,7 +26,8 @@ class EmailVerificationService(
     private val redisTemplate: StringRedisTemplate,
     private val mailService: MailService,
     private val userRepository: UserRepository,
-    private val eventPublisher: EventPublisher
+    private val eventPublisher: EventPublisher,
+    private val authEventService: AuthEventService
 ) {
 
     private val secureRandom = SecureRandom()
@@ -78,6 +81,7 @@ class EmailVerificationService(
         user.hasVerifiedEmail = true
         userRepository.save(user)
         redisTemplate.delete(tokenKey)
+        authEventService.recordAfterCommit(user.id!!, AuditLogAction.EMAIL_VERIFIED)
 
         return ApiResponse(message = "Email verified successfully")
     }

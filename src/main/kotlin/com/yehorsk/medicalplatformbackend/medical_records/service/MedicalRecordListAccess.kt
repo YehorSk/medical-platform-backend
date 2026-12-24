@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.medical_records.service
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
@@ -33,25 +34,26 @@ class MedicalRecordListAccess(
     private val auditLogService: AuditLogService,
 ) {
 
-    fun forCurrentUser(patientId: UserId?, what: String): RecordListAccess {
+    fun forCurrentUser(patientId: UserId?, subject: AuditSubject, what: String): RecordListAccess {
         val user = currentUserProvider.getCurrentUserEntity()
         return when (user.role) {
-            UserRole.PATIENT -> forPatient(user, patientId, what)
+            UserRole.PATIENT -> forPatient(user, patientId, subject, what)
             UserRole.DOCTOR -> forDoctor(
                 user,
                 patientId ?: throw InvalidMedicalRecordFilterException("patientId is required"),
+                subject,
                 what
             )
             UserRole.ADMIN -> throw PatientNotFoundException()
         }
     }
 
-    private fun forPatient(patient: UserEntity, patientId: UserId?, what: String): RecordListAccess {
+    private fun forPatient(patient: UserEntity, patientId: UserId?, subject: AuditSubject, what: String): RecordListAccess {
         val ownId = patient.id!!
         if (patientId != null && patientId != ownId) {
             medicalCardRepository.findMedicalCardEntityByPatientId(patientId)?.let { otherCard ->
                 auditLogService.record(
-                    patient, otherCard, AuditLogAction.READ, AuditLogOutcome.DENIED,
+                    patient, otherCard, AuditLogAction.READ, subject, AuditLogOutcome.DENIED,
                     "Patient attempted to list another patient's $what"
                 )
             }
@@ -62,13 +64,13 @@ class MedicalRecordListAccess(
         return RecordListAccess(patient, medicalCard)
     }
 
-    private fun forDoctor(doctor: UserEntity, patientId: UserId, what: String): RecordListAccess {
+    private fun forDoctor(doctor: UserEntity, patientId: UserId, subject: AuditSubject, what: String): RecordListAccess {
         val medicalCard = medicalCardRepository.findMedicalCardEntityByPatientId(patientId)
             ?: throw PatientNotFoundException()
 
         if (!medicalCard.isApprovedFor(doctor.id!!)) {
             auditLogService.record(
-                doctor, medicalCard, AuditLogAction.READ, AuditLogOutcome.DENIED,
+                doctor, medicalCard, AuditLogAction.READ, subject, AuditLogOutcome.DENIED,
                 "Attempted to list patient $what without approved access"
             )
             throw PatientNotFoundException()

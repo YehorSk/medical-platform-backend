@@ -1,5 +1,7 @@
 package com.yehorsk.medicalplatformbackend.medical_card.service
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
+import com.yehorsk.medicalplatformbackend.medical_card.database.entity.MedicalCardEntity
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
@@ -38,7 +40,7 @@ class MedicalCardService(
 
         if (user.role != UserRole.DOCTOR) {
             auditLogService.record(
-                user, medicalCard, AuditLogAction.READ, AuditLogOutcome.DENIED,
+                user, medicalCard, AuditLogAction.READ, AuditSubject.MEDICAL_CARD, AuditLogOutcome.DENIED,
                 "User with role ${user.role} attempted to access patient medical card"
             )
             throw PatientNotFoundException()
@@ -48,14 +50,14 @@ class MedicalCardService(
         if (access?.status != AccessStatus.APPROVED) {
             val reason = access?.let { "access status is ${it.status}" } ?: "no access request"
             auditLogService.record(
-                user, medicalCard, AuditLogAction.READ, AuditLogOutcome.DENIED,
+                user, medicalCard, AuditLogAction.READ, AuditSubject.MEDICAL_CARD, AuditLogOutcome.DENIED,
                 "Doctor attempted to access patient medical card without approved access ($reason)"
             )
             throw PatientNotFoundException()
         }
 
         auditLogService.record(
-            user, medicalCard, AuditLogAction.READ, AuditLogOutcome.SUCCESS,
+            user, medicalCard, AuditLogAction.READ, AuditSubject.MEDICAL_CARD, AuditLogOutcome.SUCCESS,
             "Doctor accessed patient medical card"
         )
 
@@ -78,6 +80,9 @@ class MedicalCardService(
         val medicalCard = medicalCardRepository.findMedicalCardEntityByPatientId(userId)
             ?: throw PatientNotFoundException()
 
+        auditLogService.record(
+            user, medicalCard, AuditLogAction.READ, AuditSubject.MEDICAL_CARD, AuditLogOutcome.SUCCESS, "Viewed own medical card"
+        )
         return medicalCard.toMedicalCardResponseDto()
     }
 
@@ -89,6 +94,8 @@ class MedicalCardService(
 
         val medicalCard = medicalCardRepository.findMedicalCardEntityByPatientId(userId)
             ?: throw PatientNotFoundException()
+
+        val before = medicalCard.editableFields()
 
         request.dateOfBirth?.let {
             medicalCard.dateOfBirth = try {
@@ -104,7 +111,24 @@ class MedicalCardService(
 
         if (request.insuranceNumber != null) medicalCard.insuranceNumber = request.insuranceNumber
 
-        val saved = medicalCardRepository.save(medicalCard)
+        val saved = medicalCardRepository.saveAndFlush(medicalCard)
+
+        // Names of the changed fields only, never their values
+        val changed = saved.editableFields().filter { (name, value) -> before[name] != value }.keys
+        if (changed.isNotEmpty()) {
+            auditLogService.record(
+                user, saved, AuditLogAction.UPDATE, AuditSubject.MEDICAL_CARD, AuditLogOutcome.SUCCESS,
+                "Updated own medical card: ${changed.joinToString()}"
+            )
+        }
         return saved.toMedicalCardResponseDto()
     }
+
+    private fun MedicalCardEntity.editableFields(): Map<String, Any?> = mapOf(
+        "dateOfBirth" to dateOfBirth,
+        "bloodType" to bloodType,
+        "gender" to gender,
+        "insuranceCompany" to insuranceCompany,
+        "insuranceNumber" to insuranceNumber
+    )
 }

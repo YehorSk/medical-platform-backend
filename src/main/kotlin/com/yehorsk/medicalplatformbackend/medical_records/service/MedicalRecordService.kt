@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.medical_records.service
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.appointments.database.model.AppointmentStatus
 import com.yehorsk.medicalplatformbackend.appointments.database.repository.AppointmentRepository
 import com.yehorsk.medicalplatformbackend.appointments.exceptions.AppointmentNotFoundException
@@ -65,6 +66,7 @@ class MedicalRecordService(
                     "Appointment not found. doctorId=${currentUser.id}, " +
                             "appointmentId=${request.appointmentId}"
                     )
+                auditCreateDenied(currentUser, request)
                 throw AppointmentNotFoundException()
             }
 
@@ -80,6 +82,7 @@ class MedicalRecordService(
                         "expectedPatientId=${request.patientId}, " +
                         "actualPatientId=${appointment.patient.id}"
             )
+            auditCreateDenied(currentUser, request)
             throw AppointmentNotFoundException()
         }
 
@@ -94,7 +97,7 @@ class MedicalRecordService(
 
         if (!medicalCard.isApprovedFor(currentUser.id!!)) {
             auditLogService.record(
-                currentUser, medicalCard, AuditLogAction.CREATE, AuditLogOutcome.DENIED,
+                currentUser, medicalCard, AuditLogAction.CREATE, AuditSubject.MEDICAL_RECORD, AuditLogOutcome.DENIED,
                 "Attempted to create a medical record for appointment ${request.appointmentId} without approved access"
             )
             throw AppointmentNotFoundException()
@@ -120,12 +123,26 @@ class MedicalRecordService(
 
         val attachments = attachmentService.storeAttachments(saved, currentUser, validatedFiles)
 
+        medicalRecordRepository.flush()
+        auditLogService.record(
+            currentUser, medicalCard, AuditLogAction.CREATE, AuditSubject.MEDICAL_RECORD, AuditLogOutcome.SUCCESS,
+            "Created medical record ${saved.id} with ${attachments.size} attachment(s) " +
+                    "and completed appointment ${request.appointmentId}"
+        )
+
         return MedicalRecordCreatedResponseDto(
             id = saved.id!!,
             attachments = attachments,
             message = "Medical record created successfully"
         )
     }
+
+    // The appointment is another doctor's, or belongs to a different patient than the request names
+    private fun auditCreateDenied(doctor: UserEntity, request: CreateMedicalRecordRequestDto) =
+        auditLogService.recordForPatient(
+            doctor.id!!, request.patientId, AuditLogAction.CREATE, AuditSubject.MEDICAL_RECORD, AuditLogOutcome.DENIED,
+            "Attempted to create a medical record for appointment ${request.appointmentId} without access"
+        )
 
     @Transactional
     fun getMedicalRecord(recordId: MedicalRecordId): MedicalRecordDetailsResponseDto {
@@ -134,7 +151,7 @@ class MedicalRecordService(
         attachmentService.checkCanView(currentUser, record)
 
         auditLogService.record(
-            currentUser, record.medicalCard, AuditLogAction.READ, AuditLogOutcome.SUCCESS,
+            currentUser, record.medicalCard, AuditLogAction.READ, AuditSubject.MEDICAL_RECORD, AuditLogOutcome.SUCCESS,
             "Viewed medical record $recordId"
         )
 
@@ -164,7 +181,7 @@ class MedicalRecordService(
         size: Int
     ): PagedResponseDto<MedicalRecordSummaryDto> {
         validateFilter(request)
-        val access = listAccess.forCurrentUser(request.patientId, "medical records")
+        val access = listAccess.forCurrentUser(request.patientId, AuditSubject.MEDICAL_RECORD, "medical records")
 
         val accessRestrictions = listOf(MedicalRecordSpecification.inMedicalCard(access.medicalCard.id!!))
         val spec = MedicalRecordSpecification.buildDynamicSpecification(request, accessRestrictions)
@@ -173,7 +190,7 @@ class MedicalRecordService(
         )
 
         auditLogService.record(
-            access.user, access.medicalCard, AuditLogAction.READ, AuditLogOutcome.SUCCESS,
+            access.user, access.medicalCard, AuditLogAction.READ, AuditSubject.MEDICAL_RECORD, AuditLogOutcome.SUCCESS,
             access.listedDetail("medical records") + MedicalRecordListAccess.filterNote(
                 filtered = request.copy(patientId = null, sortDirection = Sort.Direction.DESC) !=
                         GetMedicalRecordsWithFilterDto()

@@ -37,8 +37,8 @@ class PatientAuditLogService(
                 PatientAuditLogResponseDto(
                     id = log.id!!,
                     action = log.action,
+                    subject = log.subject,
                     outcome = log.outcome,
-                    detail = log.detail,
                     createdAt = log.createdAt,
                     actor = AuditLogActorDto(
                         id = log.accessedById,

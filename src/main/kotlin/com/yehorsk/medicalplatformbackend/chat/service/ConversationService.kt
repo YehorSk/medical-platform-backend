@@ -1,4 +1,8 @@
 package com.yehorsk.medicalplatformbackend.chat.service
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
+import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
 import com.yehorsk.medicalplatformbackend.chat.database.entity.ConversationEntity
 import com.yehorsk.medicalplatformbackend.chat.database.repository.ConversationRepository
 import com.yehorsk.medicalplatformbackend.chat.database.repository.MessageRepository
@@ -20,7 +24,8 @@ class ConversationService(
     private val conversationRepository: ConversationRepository,
     private val messageRepository: MessageRepository,
     private val patientHasDoctorRepository: PatientHasDoctorRepository,
-    private val currentUserProvider: CurrentUserProvider
+    private val currentUserProvider: CurrentUserProvider,
+    private val auditLogService: AuditLogService
 ) {
 
     companion object {
@@ -35,10 +40,10 @@ class ConversationService(
         val conversation = conversationRepository.findConversationEntityByParticipantId(
             conversationId = conversationId,
             userId = userId
-        ) ?: throw ConversationNotFoundException()
-        if (!canRead(conversation, userId)) throw ConversationNotFoundException()
+        ) ?: denyAccess(conversationId, userId)
+        if (!canRead(conversation, userId)) denyAccess(conversationId, userId)
 
-        return messageRepository
+        val messages = messageRepository
             .findByConversationIdOrderByCreatedAtDesc(
                 conversationId,
                 pageable = PageRequest.of(0, pageSize.coerceIn(1, MAX_PAGE_SIZE))
@@ -48,6 +53,12 @@ class ConversationService(
             .map {
                 it.toMessageResponseDto()
             }
+
+        auditLogService.recordForPatient(
+            userId, conversation.patient.id!!, AuditLogAction.READ, AuditSubject.CONVERSATION, AuditLogOutcome.SUCCESS,
+            "Opened messages of conversation $conversationId"
+        )
+        return messages
     }
 
     fun getConversationById(
@@ -57,10 +68,10 @@ class ConversationService(
         val conversation = conversationRepository.findConversationEntityByParticipantId(
             conversationId = conversationId,
             userId = userId
-        ) ?: throw ConversationNotFoundException ()
+        ) ?: denyAccess(conversationId, userId)
 
         val active = isActive(conversation)
-        if (!active && conversation.doctor.id == userId) throw ConversationNotFoundException()
+        if (!active && conversation.doctor.id == userId) denyAccess(conversationId, userId)
 
         return conversation.toConversationResponseDto(active = active)
     }
@@ -91,6 +102,17 @@ class ConversationService(
                 active = active
             )
         }
+    }
+
+    /** Someone else's conversation, or a doctor without access: audited, but looks like a missing one */
+    private fun denyAccess(conversationId: ConversationId, userId: UserId): Nothing {
+        conversationRepository.findPatientIdById(conversationId)?.let { patientId ->
+            auditLogService.recordForPatient(
+                userId, patientId, AuditLogAction.READ, AuditSubject.CONVERSATION, AuditLogOutcome.DENIED,
+                "Attempted to open conversation $conversationId without access"
+            )
+        }
+        throw ConversationNotFoundException()
     }
 
     private fun isActive(conversation: ConversationEntity): Boolean =

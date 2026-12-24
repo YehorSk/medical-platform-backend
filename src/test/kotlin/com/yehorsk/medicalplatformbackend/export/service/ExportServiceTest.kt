@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.export.service
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
@@ -84,7 +85,7 @@ class ExportServiceTest {
         assertEquals(record.id, result.export.medicalRecordId)
         verify(events).publishAfterCommit(ExportEvent.Requested(exportId = result.export.id))
         verify(audit).record(
-            patient, card, AuditLogAction.EXPORT_REQUESTED, AuditLogOutcome.SUCCESS,
+            patient, card, AuditLogAction.EXPORT_REQUESTED, AuditSubject.PDF_EXPORT, AuditLogOutcome.SUCCESS,
             "Requested PDF export ${result.export.id} of medical record ${record.id}"
         )
     }
@@ -96,7 +97,7 @@ class ExportServiceTest {
         assertFailsWith<ExportTargetNotFoundException> { service.requestExport(recordRequest) }
 
         verify(audit).record(
-            otherPatient, card, AuditLogAction.EXPORT_REQUESTED, AuditLogOutcome.DENIED,
+            otherPatient, card, AuditLogAction.EXPORT_REQUESTED, AuditSubject.PDF_EXPORT, AuditLogOutcome.DENIED,
             "Attempted to export medical record ${record.id} without access"
         )
         verify(jobs, never()).saveAndFlush(any(ExportJobEntity::class.java))
@@ -109,7 +110,7 @@ class ExportServiceTest {
 
         assertFailsWith<ExportTargetNotFoundException> { service.requestExport(recordRequest) }
         verify(audit).record(
-            doctor, card, AuditLogAction.EXPORT_REQUESTED, AuditLogOutcome.DENIED,
+            doctor, card, AuditLogAction.EXPORT_REQUESTED, AuditSubject.PDF_EXPORT, AuditLogOutcome.DENIED,
             "Attempted to export medical record ${record.id} without access"
         )
         verify(jobs, never()).saveAndFlush(any(ExportJobEntity::class.java))
@@ -157,7 +158,7 @@ class ExportServiceTest {
 
         assertEquals("medical-record-${record.id}.pdf", download.filename)
         verify(audit).record(
-            patient, card, AuditLogAction.EXPORT_DOWNLOADED, AuditLogOutcome.SUCCESS,
+            patient, card, AuditLogAction.EXPORT_DOWNLOADED, AuditSubject.PDF_EXPORT, AuditLogOutcome.SUCCESS,
             "Downloaded PDF export ${job.id}"
         )
     }
@@ -174,7 +175,7 @@ class ExportServiceTest {
         verify(storage).deleteExport(job.id!!)
         verify(jobs, never()).delete(any(ExportJobEntity::class.java))
         verify(audit).record(
-            patient, card, AuditLogAction.DELETE, AuditLogOutcome.SUCCESS,
+            patient, card, AuditLogAction.DELETE, AuditSubject.PDF_EXPORT, AuditLogOutcome.SUCCESS,
             "Deleted PDF export ${job.id}"
         )
     }

@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.patient_doctor_access.service
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
@@ -86,7 +87,7 @@ class PatientHasDoctorService(
         // Flush now: a failed write must fail before the SUCCESS audit row (written in its own transaction)
         val saved = repository.saveAndFlush(relation)
         auditLogService.record(
-            patient, medicalCard, AuditLogAction.UPDATE, AuditLogOutcome.SUCCESS,
+            patient, medicalCard, AuditLogAction.UPDATE, AuditSubject.DOCTOR_ACCESS, AuditLogOutcome.SUCCESS,
             "Gave access to doctor $doctorId"
         )
         return saved.toPatientHasDoctorResponseDto()
@@ -102,7 +103,7 @@ class PatientHasDoctorService(
         // Someone else's relation looks like a missing one
         if (relation.medicalCard.patient?.id != patientId) {
             auditLogService.record(
-                patient, relation.medicalCard, AuditLogAction.UPDATE, AuditLogOutcome.DENIED,
+                patient, relation.medicalCard, AuditLogAction.UPDATE, AuditSubject.DOCTOR_ACCESS, AuditLogOutcome.DENIED,
                 "Attempted to revoke access $relationId of another patient"
             )
             throw RelationDoesNotExistException()
@@ -113,7 +114,7 @@ class PatientHasDoctorService(
         val saved = repository.saveAndFlush(relation)
         val doctorId = saved.doctor.id!!
         auditLogService.record(
-            patient, saved.medicalCard, AuditLogAction.UPDATE, AuditLogOutcome.SUCCESS,
+            patient, saved.medicalCard, AuditLogAction.UPDATE, AuditSubject.DOCTOR_ACCESS, AuditLogOutcome.SUCCESS,
             "Revoked access of doctor $doctorId"
         )
 

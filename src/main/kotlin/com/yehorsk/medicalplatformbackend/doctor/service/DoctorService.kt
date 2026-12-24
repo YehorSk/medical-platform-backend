@@ -1,5 +1,7 @@
 package com.yehorsk.medicalplatformbackend.doctor.service
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
+import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
 import com.yehorsk.medicalplatformbackend.chat.database.repository.ConversationRepository
 import com.yehorsk.medicalplatformbackend.common.domain.type.DoctorId
@@ -28,7 +30,8 @@ class DoctorService(
     private val specializationRepository: SpecializationRepository,
     private val patientHasDoctorRepository: PatientHasDoctorRepository,
     private val currentUserProvider: CurrentUserProvider,
-    private val conversationRepository: ConversationRepository
+    private val conversationRepository: ConversationRepository,
+    private val authEventService: AuthEventService
 ) {
 
     @Transactional
@@ -97,6 +100,10 @@ class DoctorService(
         val user = currentUserProvider.getCurrentUserEntity()
 
         doctor.changeApprovalStatus(user, request.status)
+        authEventService.recordAfterCommit(
+            user.id!!, AuditLogAction.UPDATE,
+            if (request.status) "Approved doctor ${doctor.id}" else "Withdrew approval of doctor ${doctor.id}"
+        )
     }
 
 }

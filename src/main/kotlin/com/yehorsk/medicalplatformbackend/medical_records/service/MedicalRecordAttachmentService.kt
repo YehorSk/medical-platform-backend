@@ -1,9 +1,8 @@
 package com.yehorsk.medicalplatformbackend.medical_records.service
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
-import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogEntity
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
-import com.yehorsk.medicalplatformbackend.audit_logs.database.repository.AuditLogRepository
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.common.domain.events.attachment.AttachmentEvent
@@ -60,7 +59,6 @@ class ValidatedFile(val file: MultipartFile, val contentType: String)
 class MedicalRecordAttachmentService(
     private val medicalRecordRepository: MedicalRecordRepository,
     private val attachmentRepository: MedicalRecordAttachmentRepository,
-    private val auditLogRepository: AuditLogRepository,
     private val auditLogService: AuditLogService,
     private val fileStorageService: FileStorageService,
     private val currentUserProvider: CurrentUserProvider,
@@ -124,7 +122,7 @@ class MedicalRecordAttachmentService(
         // Only the author, and only while they have APPROVED access; denied looks like a missing record
         if (record.doctor.id != currentUser.id || !record.medicalCard.isApprovedFor(currentUser.id!!)) {
             auditLogService.record(
-                currentUser, record.medicalCard, AuditLogAction.UPDATE, AuditLogOutcome.DENIED,
+                currentUser, record.medicalCard, AuditLogAction.UPDATE, AuditSubject.ATTACHMENT, AuditLogOutcome.DENIED,
                 "Attempted to add attachments to medical record $recordId without access"
             )
             throw MedicalRecordNotFoundException()
@@ -134,16 +132,11 @@ class MedicalRecordAttachmentService(
         val validated = validateFiles(files, alreadyAttached = countActiveAttachments(recordId))
         val stored = storeAttachments(record, currentUser, validated)
 
-        auditLogRepository.save(
-            AuditLogEntity(
-                accessedById = currentUser.id!!,
-                accessedBy = currentUser,
-                medicalCardId = record.medicalCard.id!!,
-                medicalCard = record.medicalCard,
-                action = AuditLogAction.UPDATE,
-                detail = "Added ${stored.size} attachment(s) to medical record $recordId: " +
-                        stored.joinToString { it.id.toString() }
-            )
+        attachmentRepository.flush()
+        auditLogService.record(
+            currentUser, record.medicalCard, AuditLogAction.UPDATE, AuditSubject.ATTACHMENT, AuditLogOutcome.SUCCESS,
+            "Added ${stored.size} attachment(s) to medical record $recordId: " +
+                    stored.joinToString { it.id.toString() }
         )
 
         logger.info("Doctor {} added {} attachment(s) to record {}", currentUser.id, stored.size, recordId)
@@ -155,7 +148,13 @@ class MedicalRecordAttachmentService(
         val record = medicalRecordRepository.findById(recordId).orElseThrow { MedicalRecordNotFoundException() }
         val currentUser = currentUserProvider.getCurrentUserEntity()
         checkCanView(currentUser, record)
-        return getAttachmentDtos(record, currentUser)
+
+        val attachments = getAttachmentDtos(record, currentUser)
+        auditLogService.record(
+            currentUser, record.medicalCard, AuditLogAction.READ, AuditSubject.ATTACHMENT, AuditLogOutcome.SUCCESS,
+            "Listed attachments of medical record $recordId"
+        )
+        return attachments
     }
 
     fun getAttachmentDtos(record: MedicalRecordEntity, viewer: UserEntity): List<AttachmentResponseDto> {
@@ -172,7 +171,7 @@ class MedicalRecordAttachmentService(
         size: Int
     ): PagedResponseDto<PatientAttachmentDto> {
         validateFilter(request)
-        val access = listAccess.forCurrentUser(request.patientId, "attachments")
+        val access = listAccess.forCurrentUser(request.patientId, AuditSubject.ATTACHMENT, "attachments")
 
         val accessRestrictions = listOf(MedicalRecordAttachmentSpecification.inMedicalCard(access.medicalCard.id!!))
         val spec = MedicalRecordAttachmentSpecification.buildDynamicSpecification(request, accessRestrictions)
@@ -181,7 +180,7 @@ class MedicalRecordAttachmentService(
         )
 
         auditLogService.record(
-            access.user, access.medicalCard, AuditLogAction.READ, AuditLogOutcome.SUCCESS,
+            access.user, access.medicalCard, AuditLogAction.READ, AuditSubject.ATTACHMENT, AuditLogOutcome.SUCCESS,
             access.listedDetail("attachments") + MedicalRecordListAccess.filterNote(
                 filtered = request.copy(patientId = null, sortDirection = Sort.Direction.DESC) !=
                         GetAttachmentsWithFilterDto()
@@ -246,7 +245,7 @@ class MedicalRecordAttachmentService(
         val attachment = attachmentRepository.findByIdAndMedicalRecordId(attachmentId, recordId)
             ?: run {
                 auditLogService.record(
-                    user, record.medicalCard, AuditLogAction.READ, AuditLogOutcome.FAILED,
+                    user, record.medicalCard, AuditLogAction.READ, AuditSubject.ATTACHMENT, AuditLogOutcome.FAILED,
                     "Attempted to download missing attachment $attachmentId of medical record $recordId"
                 )
                 throw AttachmentNotFoundException()
@@ -254,7 +253,7 @@ class MedicalRecordAttachmentService(
 
         if (attachment.status != AttachmentStatus.AVAILABLE) {
             auditLogService.record(
-                user, record.medicalCard, AuditLogAction.READ, AuditLogOutcome.FAILED,
+                user, record.medicalCard, AuditLogAction.READ, AuditSubject.ATTACHMENT, AuditLogOutcome.FAILED,
                 "Attempted to download attachment $attachmentId of medical record $recordId " +
                         "with status ${attachment.status}"
             )
@@ -263,7 +262,7 @@ class MedicalRecordAttachmentService(
 
         val content = fileStorageService.download(attachmentId)
         auditLogService.record(
-            user, record.medicalCard, AuditLogAction.READ, AuditLogOutcome.SUCCESS,
+            user, record.medicalCard, AuditLogAction.READ, AuditSubject.ATTACHMENT, AuditLogOutcome.SUCCESS,
             "Downloaded attachment $attachmentId of medical record $recordId"
         )
         return AttachmentDownload(
@@ -277,7 +276,7 @@ class MedicalRecordAttachmentService(
     fun checkCanView(user: UserEntity, record: MedicalRecordEntity) {
         if (!record.canBeViewedBy(user.id!!)) {
             auditLogService.record(
-                user, record.medicalCard, AuditLogAction.READ, AuditLogOutcome.DENIED,
+                user, record.medicalCard, AuditLogAction.READ, AuditSubject.MEDICAL_RECORD, AuditLogOutcome.DENIED,
                 "Attempted to access medical record ${record.id} without access"
             )
             throw MedicalRecordNotFoundException()

@@ -1,5 +1,10 @@
 package com.yehorsk.medicalplatformbackend.appointments.service
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
+import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
+import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
 import com.yehorsk.medicalplatformbackend.appointments.database.model.AppointmentEntity
 import com.yehorsk.medicalplatformbackend.appointments.database.model.AppointmentStatus
 import com.yehorsk.medicalplatformbackend.appointments.database.repository.AppointmentRepository
@@ -57,7 +62,8 @@ class AppointmentService(
     private val doctorScheduleRepository: DoctorScheduleRepository,
     private val medicalCardRepository: MedicalCardRepository,
     private val patientHasDoctorRepository: PatientHasDoctorRepository,
-    private val eventPublisher: EventPublisher
+    private val eventPublisher: EventPublisher,
+    private val auditLogService: AuditLogService
 ) {
 
     object AppointmentConstants {
@@ -96,6 +102,7 @@ class AppointmentService(
             logger.warn("Slot already booked for doctorId={}, dateTime={}", request.doctorId, dateTime)
             throw SlotAlreadyBookedException()
         }
+        audit(currentUser, newAppointment, AuditLogAction.CREATE, "Booked appointment ${newAppointment.id}")
 
         eventPublisher.publishAfterCommit(
             AppointmentEvent.Requested(
@@ -122,7 +129,11 @@ class AppointmentService(
             UserRole.DOCTOR -> appointmentRepository.findByDoctorIdAndId(currentUserId, appointmentId)
             UserRole.PATIENT -> appointmentRepository.findByPatientIdAndId(currentUserId, appointmentId)
             UserRole.ADMIN -> null
-        } ?: throw AppointmentNotFoundException()
+        } ?: run {
+            appointmentRepository.findPatientIdById(appointmentId)
+                ?.let { auditDenied(currentUser, it, AuditLogAction.UPDATE, "reschedule", appointmentId) }
+            throw AppointmentNotFoundException()
+        }
 
         if (appointment.status != AppointmentStatus.PENDING && appointment.status != AppointmentStatus.CONFIRMED) {
             throw InvalidAppointmentStatusException()
@@ -153,6 +164,8 @@ class AppointmentService(
             logger.warn("Slot already booked for doctorId={}, dateTime={}", doctorId, dateTime)
             throw SlotAlreadyBookedException()
         }
+
+        audit(currentUser, saved, AuditLogAction.UPDATE, "Rescheduled appointment ${saved.id}")
 
         val event = if (currentUser.role == UserRole.DOCTOR) {
             AppointmentEvent.RescheduledByDoctor(
@@ -187,6 +200,7 @@ class AppointmentService(
         val isPatient = appointment.patient.id == currentUser.id
 
         if (!isDoctor && !isPatient) {
+            auditDenied(currentUser, appointment.patient.id!!, AuditLogAction.UPDATE, "cancel", appointmentId)
             throw UnauthorizedException()
         }
 
@@ -196,7 +210,8 @@ class AppointmentService(
             throw InvalidAppointmentStatusException()
         }
 
-        appointmentRepository.save(appointment)
+        appointmentRepository.saveAndFlush(appointment)
+        audit(currentUser, appointment, AuditLogAction.UPDATE, "Cancelled appointment $appointmentId")
 
         eventPublisher.publishAfterCommit(
             AppointmentEvent.Cancelled(
@@ -226,7 +241,12 @@ class AppointmentService(
         val currentUser = currentUserProvider.getCurrentUserEntity()
 
         val appointment = appointmentRepository.findByDoctorIdAndId(currentUser.id!!, request.appointmentId)
-            ?: throw AppointmentNotFoundException()
+            ?: run {
+                appointmentRepository.findPatientIdById(request.appointmentId)?.let {
+                    auditDenied(currentUser, it, AuditLogAction.UPDATE, "change the status of", request.appointmentId)
+                }
+                throw AppointmentNotFoundException()
+            }
 
         validateStatusTransition(appointment.status, request.status)
 
@@ -235,7 +255,8 @@ class AppointmentService(
             appointment.note = request.note
         }
 
-        val saved = appointmentRepository.save(appointment)
+        val saved = appointmentRepository.saveAndFlush(appointment)
+        audit(currentUser, saved, AuditLogAction.UPDATE, "Changed appointment ${saved.id} to ${saved.status}")
         publishStatusChangedEvent(saved)
 
         val med = getMedicalCardForDoctorView(saved.patient.id!!, currentUser.id!!)
@@ -299,8 +320,11 @@ class AppointmentService(
         val isPatient = appointment.patient.id == currentUser.id
 
         if (!isDoctor && !isPatient) {
+            auditDenied(currentUser, appointment.patient.id!!, AuditLogAction.READ, "open", appointmentId)
             throw UnauthorizedException()
         }
+        // Patients opening their own appointment are not audited
+        if (isDoctor) audit(currentUser, appointment, AuditLogAction.READ, "Opened appointment $appointmentId")
 
         return when (currentUser.role) {
 
@@ -326,6 +350,22 @@ class AppointmentService(
                 ap.toDoctorAppointmentResponseDto(med)
             }
     }
+
+    private fun audit(user: UserEntity, appointment: AppointmentEntity, action: AuditLogAction, detail: String) =
+        auditLogService.recordForPatient(
+            user.id!!, appointment.patient.id!!, action, AuditSubject.APPOINTMENT, AuditLogOutcome.SUCCESS, detail
+        )
+
+    private fun auditDenied(
+        user: UserEntity,
+        patientId: UserId,
+        action: AuditLogAction,
+        attempt: String,
+        appointmentId: AppointmentId
+    ) = auditLogService.recordForPatient(
+        user.id!!, patientId, action, AuditSubject.APPOINTMENT, AuditLogOutcome.DENIED,
+        "Attempted to $attempt appointment $appointmentId without access"
+    )
 
     private fun publishStatusChangedEvent(appointment: AppointmentEntity) {
         val appointmentId = appointment.id!!

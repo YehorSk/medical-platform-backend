@@ -97,6 +97,7 @@ class AuthService(
         userRepository.save(user)
         medicalCard.patient = user
         medicalCardRepository.save(medicalCard)
+        authEventService.recordAfterCommit(user.id!!, AuditLogAction.REGISTERED, "role=${user.role}")
         termsService.recordAcceptedAfterCommit(user.id!!)
 
         val (token, _) = emailVerificationService.generateVerificationToken(user.email)
@@ -168,7 +169,14 @@ class AuthService(
 
         val hashed = hashToken(token)
         refreshTokenRepository.findByUserIdAndHashedToken(userId, hashed)
-            ?: throw InvalidTokenException()
+            ?: run {
+                // Correctly signed but not stored: already used, or the session was ended
+                authEventService.record(
+                    userId, AuditLogAction.SESSION_REFRESH, AuditLogOutcome.DENIED,
+                    detail = "Refresh token already used or revoked"
+                )
+                throw InvalidTokenException()
+            }
 
         refreshTokenRepository.deleteByUserIdAndHashedToken(userId, hashed)
 

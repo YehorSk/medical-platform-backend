@@ -16,6 +16,9 @@ interface ConversationRepository : JpaRepository<ConversationEntity, Conversatio
     """)
     fun findAllByParticipantId(userId: UserId): List<ConversationEntity>
 
+    @Query("SELECT c.patient.id FROM ConversationEntity c WHERE c.id = :conversationId")
+    fun findPatientIdById(conversationId: ConversationId): UserId?
+
     @Query("""
         SELECT c 
         FROM ConversationEntity c

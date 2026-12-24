@@ -1,5 +1,8 @@
 package com.yehorsk.medicalplatformbackend.doctor.service
 
+import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
+import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.common.domain.type.SpecializationId
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponse
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
@@ -14,7 +17,9 @@ import org.springframework.stereotype.Service
 
 @Service
 class SpecializationService(
-    private val specializationRepository: SpecializationRepository
+    private val specializationRepository: SpecializationRepository,
+    private val authEventService: AuthEventService,
+    private val currentUserProvider: CurrentUserProvider
 ) {
 
     @PreAuthorize("isAuthenticated()")
@@ -35,6 +40,7 @@ class SpecializationService(
     fun create(request: CreateSpecializationRequestDto): ApiResponseWithData<SpecializationResponseDto> {
         val entity = SpecializationEntity(name = request.name)
         val saved = specializationRepository.save(entity)
+        audit(AuditLogAction.CREATE, "Created specialization ${saved.id}")
         return ApiResponseWithData(data = SpecializationResponseDto(saved.id, saved.name), message = "Specialization created successfully")
     }
 
@@ -47,6 +53,7 @@ class SpecializationService(
         specialization.name = request.name
 
         val saved = specializationRepository.save(specialization)
+        audit(AuditLogAction.UPDATE, "Updated specialization $id")
 
         return ApiResponseWithData(data = SpecializationResponseDto(saved.id, saved.name), message = "Specialization updated successfully")
     }
@@ -58,9 +65,13 @@ class SpecializationService(
             ?: throw SpecializationDoesNotExist()
 
         specializationRepository.delete(specialization)
+        audit(AuditLogAction.DELETE, "Deleted specialization $id")
 
         return ApiResponse(message = "Specialization deleted successfully")
     }
+
+    private fun audit(action: AuditLogAction, detail: String) =
+        authEventService.recordAfterCommit(currentUserProvider.getCurrentUserId(), action, detail)
 
 }
 

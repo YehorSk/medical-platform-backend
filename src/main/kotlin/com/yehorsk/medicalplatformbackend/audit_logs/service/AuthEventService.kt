@@ -1,5 +1,7 @@
 package com.yehorsk.medicalplatformbackend.audit_logs.service
 
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditFailureReason
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogEntity
@@ -7,7 +9,6 @@ import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutc
 import com.yehorsk.medicalplatformbackend.audit_logs.database.repository.AuditLogRepository
 import com.yehorsk.medicalplatformbackend.audit_logs.service.dto.response.AuthEventResponseDto
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
-import com.yehorsk.medicalplatformbackend.common.api.config.IpResolver
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import org.slf4j.LoggerFactory
@@ -18,15 +19,13 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
-import org.springframework.web.context.request.RequestContextHolder
-import org.springframework.web.context.request.ServletRequestAttributes
 
 /** Account activity (login, logout, password reset), stored in audit_logs without a medical card */
 @Service
 class AuthEventService(
     private val auditLogRepository: AuditLogRepository,
     private val currentUserProvider: CurrentUserProvider,
-    private val ipResolver: IpResolver,
+    private val clientResolver: AuditClientResolver,
     transactionManager: PlatformTransactionManager
 ) {
 
@@ -45,20 +44,31 @@ class AuthEventService(
         detail: String = ""
     ) {
         try {
-            val request = (RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes)?.request
+            val client = clientResolver.current()
             val log = AuditLogEntity(
                 accessedById = userId,
                 action = action,
                 outcome = outcome,
                 failureReason = failureReason,
                 detail = detail,
-                ipAddress = request?.let { ipResolver.getClientIp(it) },
-                userAgent = request?.getHeader("User-Agent")?.take(512)
+                ipAddress = client?.ipAddress?.take(AuditLogEntity.MAX_IP_LENGTH),
+                userAgent = client?.userAgent?.take(AuditLogEntity.MAX_USER_AGENT_LENGTH)
             )
             newTransaction.executeWithoutResult { auditLogRepository.save(log) }
         } catch (e: Exception) {
             logger.error("Failed to record auth event {} for user {}", action, userId, e)
         }
+    }
+
+    /** For successful changes: a rolled-back transaction leaves no entry, and a new user exists before it's referenced */
+    fun recordAfterCommit(userId: UserId, action: AuditLogAction, detail: String = "") {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            record(userId, action, detail = detail)
+            return
+        }
+        TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
+            override fun afterCommit() = record(userId, action, detail = detail)
+        })
     }
 
     @Transactional(readOnly = true)

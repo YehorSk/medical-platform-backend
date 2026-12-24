@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.patient_doctor_access.service
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
@@ -82,7 +83,7 @@ class PatientHasDoctorServiceTest {
 
     // Exact detail texts, so names or other personal data can't slip into the audit log
     private fun verifyAudit(outcome: AuditLogOutcome, detail: String, onCard: MedicalCardEntity = card) {
-        verify(audit).record(patient, onCard, AuditLogAction.UPDATE, outcome, detail)
+        verify(audit).record(patient, onCard, AuditLogAction.UPDATE, AuditSubject.DOCTOR_ACCESS, outcome, detail)
         verifyNoMoreInteractions(audit)
     }
 

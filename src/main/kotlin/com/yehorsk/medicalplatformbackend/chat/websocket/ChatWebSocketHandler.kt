@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.chat.websocket
 
+import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditClient
 import tools.jackson.core.JacksonException
 import com.yehorsk.medicalplatformbackend.chat.service.ConversationService
 import com.yehorsk.medicalplatformbackend.chat.service.MessageService
@@ -144,7 +145,11 @@ class ChatWebSocketHandler(
 
         val sent = messageService.sendMessage(
             senderId = userSession.userId,
-            request = request.copy(content = content)
+            request = request.copy(content = content),
+            client = AuditClient(
+                ipAddress = userSession.session.remoteAddress?.address?.hostAddress,
+                userAgent = userSession.session.handshakeHeaders.getFirst(HttpHeaders.USER_AGENT)
+            )
         )
 
         val json = objectMapper.writeValueAsString(

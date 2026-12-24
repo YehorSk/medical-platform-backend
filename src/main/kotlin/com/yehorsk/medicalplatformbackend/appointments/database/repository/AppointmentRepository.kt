@@ -22,6 +22,9 @@ interface AppointmentRepository : JpaRepository<AppointmentEntity, AppointmentId
     @EntityGraph(attributePaths = ["doctor", "doctor.doctor", "doctor.doctor.specialization", "patient"])
     override fun findAll(spec: Specification<AppointmentEntity>, pageable: Pageable): Page<AppointmentEntity>
 
+    @Query("SELECT a.patient.id FROM AppointmentEntity a WHERE a.id = :appointmentId")
+    fun findPatientIdById(@Param("appointmentId") appointmentId: AppointmentId): UserId?
+
     fun findAllByDoctorId(doctorId: UserId): List<AppointmentEntity>
 
     fun findAllByPatientId(patientId: UserId): List<AppointmentEntity>

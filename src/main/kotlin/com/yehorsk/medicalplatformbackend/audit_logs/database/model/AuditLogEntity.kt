@@ -66,6 +66,11 @@ class AuditLogEntity(
     @Column(nullable = false, length = 40)
     var action: AuditLogAction,
 
+    /** What a patient-data entry is about; null for account activity and rows older than this column */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 40, updatable = false)
+    var subject: AuditSubject? = null,
+
     // Default lets ddl-auto add the column to a table that already has rows
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, columnDefinition = "VARCHAR(20) NOT NULL DEFAULT 'SUCCESS'")
@@ -78,16 +83,21 @@ class AuditLogEntity(
     @Column(nullable = false, columnDefinition = "TEXT")
     var detail: String = "",
 
-    @Column(name = "ip_address", length = 64)
+    @Column(name = "ip_address", length = MAX_IP_LENGTH)
     var ipAddress: String? = null,
 
-    @Column(name = "user_agent", length = 512)
+    @Column(name = "user_agent", length = MAX_USER_AGENT_LENGTH)
     var userAgent: String? = null,
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     var createdAt: Instant = Instant.now(),
-)
+) {
+    companion object {
+        const val MAX_IP_LENGTH = 64
+        const val MAX_USER_AGENT_LENGTH = 512
+    }
+}
 
 enum class AuditLogAction {
     CREATE, READ, UPDATE, DELETE,
@@ -100,6 +110,10 @@ enum class AuditLogAction {
     PASSWORD_CHANGED,
     PROFILE_UPDATED,
     TERMS_ACCEPTED,
+
+    REGISTERED,
+    EMAIL_VERIFIED,
+    SESSION_REFRESH,
 
     NOTIFICATIONS_LIST,
     NOTIFICATION_READ,
@@ -116,6 +130,17 @@ enum class AuditLogAction {
             PASSWORD_CHANGED, PROFILE_UPDATED, TERMS_ACCEPTED
         )
     }
+}
+
+// A new value also needs a migration that extends audit_logs_subject_check
+enum class AuditSubject {
+    MEDICAL_CARD,
+    MEDICAL_RECORD,
+    ATTACHMENT,
+    APPOINTMENT,
+    CONVERSATION,
+    PDF_EXPORT,
+    DOCTOR_ACCESS
 }
 
 enum class AuditLogOutcome {

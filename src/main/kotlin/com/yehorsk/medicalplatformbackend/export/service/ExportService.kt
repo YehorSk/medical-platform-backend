@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.export.service
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
@@ -60,7 +61,7 @@ class ExportService(
 
         if (!ExportAccess.canExport(user, card)) {
             auditLogService.record(
-                user, card, AuditLogAction.EXPORT_REQUESTED, AuditLogOutcome.DENIED,
+                user, card, AuditLogAction.EXPORT_REQUESTED, AuditSubject.PDF_EXPORT, AuditLogOutcome.DENIED,
                 "Attempted to export medical record $recordId without access"
             )
             throw ExportTargetNotFoundException()
@@ -82,7 +83,7 @@ class ExportService(
             )
         )
         auditLogService.record(
-            user, card, AuditLogAction.EXPORT_REQUESTED, AuditLogOutcome.SUCCESS,
+            user, card, AuditLogAction.EXPORT_REQUESTED, AuditSubject.PDF_EXPORT, AuditLogOutcome.SUCCESS,
             "Requested PDF export ${job.id} of medical record $recordId"
         )
 
@@ -121,14 +122,14 @@ class ExportService(
 
         if (!ExportAccess.stillAllowed(job)) {
             auditLogService.record(
-                user, job.medicalCard, AuditLogAction.EXPORT_DOWNLOADED, AuditLogOutcome.DENIED,
+                user, job.medicalCard, AuditLogAction.EXPORT_DOWNLOADED, AuditSubject.PDF_EXPORT, AuditLogOutcome.DENIED,
                 "Attempted to download PDF export $exportId without access"
             )
             throw ExportNotFoundException()
         }
         if (!job.isDownloadable(Instant.now())) {
             auditLogService.record(
-                user, job.medicalCard, AuditLogAction.EXPORT_DOWNLOADED, AuditLogOutcome.FAILED,
+                user, job.medicalCard, AuditLogAction.EXPORT_DOWNLOADED, AuditSubject.PDF_EXPORT, AuditLogOutcome.FAILED,
                 "Attempted to download PDF export $exportId with status ${job.status}"
             )
             throw ExportNotReadyException(job.status.name)
@@ -136,7 +137,7 @@ class ExportService(
 
         val content = fileStorageService.downloadExport(exportId)
         auditLogService.record(
-            user, job.medicalCard, AuditLogAction.EXPORT_DOWNLOADED, AuditLogOutcome.SUCCESS,
+            user, job.medicalCard, AuditLogAction.EXPORT_DOWNLOADED, AuditSubject.PDF_EXPORT, AuditLogOutcome.SUCCESS,
             "Downloaded PDF export $exportId"
         )
         return ExportDownload(
@@ -153,7 +154,7 @@ class ExportService(
         if (job.status == ExportStatus.READY) fileStorageService.deleteExport(exportId)
         job.status = ExportStatus.DELETED
         auditLogService.record(
-            user, job.medicalCard, AuditLogAction.DELETE, AuditLogOutcome.SUCCESS,
+            user, job.medicalCard, AuditLogAction.DELETE, AuditSubject.PDF_EXPORT, AuditLogOutcome.SUCCESS,
             "Deleted PDF export $exportId"
         )
     }
@@ -164,7 +165,7 @@ class ExportService(
             ?: throw ExportNotFoundException()
         if (job.requestedBy.id != user.id) {
             auditLogService.record(
-                user, job.medicalCard, AuditLogAction.READ, AuditLogOutcome.DENIED,
+                user, job.medicalCard, AuditLogAction.READ, AuditSubject.PDF_EXPORT, AuditLogOutcome.DENIED,
                 "Attempted to access PDF export $exportId of another user"
             )
             throw ExportNotFoundException()

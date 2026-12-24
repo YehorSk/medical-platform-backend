@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.audit_logs.service.dto.response
 
+import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
@@ -12,8 +13,9 @@ import java.time.Instant
 data class PatientAuditLogResponseDto(
     val id: AuditLogId,
     val action: AuditLogAction,
+    /** What the entry is about; null for entries older than this field. The client builds the text from it */
+    val subject: AuditSubject?,
     val outcome: AuditLogOutcome,
-    val detail: String,
     val createdAt: Instant,
     val actor: AuditLogActorDto
 )
