@@ -1,5 +1,11 @@
 package com.yehorsk.medicalplatformbackend.notification.service
 
+import org.springframework.context.MessageSource
+import com.yehorsk.medicalplatformbackend.common.i18n.resolve
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
+import com.yehorsk.medicalplatformbackend.common.i18n.LocalizedText
+import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
 import com.yehorsk.medicalplatformbackend.common.domain.type.AppointmentId
 import com.yehorsk.medicalplatformbackend.common.domain.type.ConversationId
 import com.yehorsk.medicalplatformbackend.common.domain.type.ExportJobId
@@ -31,7 +37,9 @@ class PushNotificationService(
     private val tokenRepository: DeviceTokenRepository,
     private val firebaseService: FirebaseNotificationService,
     private val eventPublisher: ApplicationEventPublisher,
-    private val notificationHistoryService: NotificationHistoryService
+    private val notificationHistoryService: NotificationHistoryService,
+    private val userRepository: UserRepository,
+    private val messageSource: MessageSource
 ) {
 
     companion object {
@@ -95,8 +103,8 @@ class PushNotificationService(
     ) {
         notifyUsers(
             userIds = recipientUserIds - senderUserId,
-            title = "New message from $senderUsername",
-            message = "You have a new message",
+            title = localized("push.new-message.title", senderUsername),
+            message = localized("push.new-message.body"),
             type = NotificationType.NEW_MESSAGE,
             referenceId = conversationId,
             collapseKey = conversationId.toString(),
@@ -114,8 +122,8 @@ class PushNotificationService(
     ) {
         notifyUsers(
             userIds = listOf(doctorId),
-            title = "File upload problem",
-            message = "A file attached to a medical record could not be verified. Please upload it again.",
+            title = localized("push.attachment-scan-failed.title"),
+            message = localized("push.attachment-scan-failed.body"),
             type = NotificationType.ATTACHMENT_SCAN_FAILED,
             referenceId = medicalRecordId,
             collapseKey = "medical-record-$medicalRecordId",
@@ -130,8 +138,8 @@ class PushNotificationService(
     fun sendExportReadyNotification(requesterId: UserId, exportId: ExportJobId) {
         notifyUsers(
             userIds = listOf(requesterId),
-            title = "Your PDF is ready",
-            message = "The document you requested is ready to download.",
+            title = localized("push.export-ready.title"),
+            message = localized("push.export-ready.body"),
             type = NotificationType.MEDICAL_EXPORT_READY,
             referenceId = exportId,
             collapseKey = "export-$exportId",
@@ -142,8 +150,8 @@ class PushNotificationService(
     fun sendExportFailedNotification(requesterId: UserId, exportId: ExportJobId) {
         notifyUsers(
             userIds = listOf(requesterId),
-            title = "PDF could not be created",
-            message = "Something went wrong while creating your document. Please try again.",
+            title = localized("push.export-failed.title"),
+            message = localized("push.export-failed.body"),
             type = NotificationType.MEDICAL_EXPORT_FAILED,
             referenceId = exportId,
             collapseKey = "export-$exportId",
@@ -158,23 +166,6 @@ class PushNotificationService(
         type: AppointmentNotificationType,
         counterpartName: String
     ) {
-        val (title, message) = when (type) {
-            AppointmentNotificationType.REQUESTED ->
-                "New appointment request" to "$counterpartName requested an appointment"
-            AppointmentNotificationType.RESCHEDULED ->
-                "Appointment rescheduled" to "$counterpartName moved their appointment to a new time"
-            AppointmentNotificationType.RESCHEDULED_BY_DOCTOR ->
-                "Appointment rescheduled" to "$counterpartName moved your appointment to a new time"
-            AppointmentNotificationType.CONFIRMED ->
-                "Appointment confirmed" to "$counterpartName confirmed your appointment"
-            AppointmentNotificationType.REJECTED ->
-                "Appointment declined" to "$counterpartName declined your appointment request"
-            AppointmentNotificationType.CANCELLED ->
-                "Appointment cancelled" to "$counterpartName cancelled the appointment"
-            AppointmentNotificationType.REMINDER ->
-                "Upcoming appointment" to "You have an appointment with $counterpartName soon"
-        }
-
         val notificationType = when (type) {
             AppointmentNotificationType.REQUESTED -> NotificationType.APPOINTMENT_REQUESTED
             AppointmentNotificationType.RESCHEDULED -> NotificationType.APPOINTMENT_RESCHEDULED
@@ -187,8 +178,8 @@ class PushNotificationService(
 
         notifyUsers(
             userIds = listOf(recipientId),
-            title = title,
-            message = message,
+            title = localized("push.appointment.${type.name}.title"),
+            message = localized("push.appointment.${type.name}.body", counterpartName),
             type = notificationType,
             referenceId = appointmentId,
             collapseKey = "appointment-$appointmentId",
@@ -201,8 +192,8 @@ class PushNotificationService(
 
     private fun notifyUsers(
         userIds: Collection<UserId>,
-        title: String,
-        message: String,
+        title: LocalizedText,
+        message: LocalizedText,
         type: NotificationType,
         referenceId: UUID,
         collapseKey: String,
@@ -222,14 +213,19 @@ class PushNotificationService(
         // "type" always matches NotificationType.name, the same value the history API returns
         val typedData = data + ("type" to type.name)
 
+        val languages = languagesOf(recipientIds)
+
         recipientIds.forEach { userId ->
+            val locale = (languages[userId] ?: UserLang.EN).locale
+            val localTitle = messageSource.resolve(title, locale)
+            val localMessage = messageSource.resolve(message, locale)
             val userData = notificationIds[userId]
                 ?.let { typedData + ("notificationId" to it.toString()) }
                 ?: typedData
 
             // Before the token lookup: desktop clients have no FCM token and rely on this alone
             eventPublisher.publishEvent(
-                UserNotificationEvent(userIds = listOf(userId), title = title, body = message, data = userData)
+                UserNotificationEvent(userIds = listOf(userId), title = localTitle, body = localMessage, data = userData)
             )
 
             val recipients = tokenRepository.findByUserIdIn(listOf(userId))
@@ -242,15 +238,24 @@ class PushNotificationService(
 
             sendWithRetry(
                 PushNotification(
-                    title = title,
+                    title = localTitle,
                     recipients = recipients,
-                    message = message,
+                    message = localMessage,
                     collapseKey = collapseKey,
                     data = userData
                 )
             )
         }
     }
+
+    // Falls back to English: a failed lookup must not block the push itself
+    private fun languagesOf(userIds: List<UserId>): Map<UserId, UserLang> =
+        try {
+            userRepository.findLanguages(userIds).associate { it.id to it.lang }
+        } catch (e: Exception) {
+            log.error("Failed to load notification languages", e)
+            emptyMap()
+        }
 
     private fun sendWithRetry(
         notification: PushNotification,

@@ -1,5 +1,11 @@
 package com.yehorsk.medicalplatformbackend.chat.websocket
 
+import java.util.Locale
+import org.springframework.context.MessageSource
+import com.yehorsk.medicalplatformbackend.common.i18n.resolve
+import com.yehorsk.medicalplatformbackend.common.i18n.LocalizedText
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditClient
 import tools.jackson.core.JacksonException
 import com.yehorsk.medicalplatformbackend.chat.service.ConversationService
@@ -42,6 +48,7 @@ class ChatWebSocketHandler(
     private val objectMapper: ObjectMapper,
     private val jwtService: JwtService,
     private val termsService: TermsService,
+    private val messageSource: MessageSource
 ) : TextWebSocketHandler() {
 
     companion object {
@@ -88,7 +95,9 @@ class ChatWebSocketHandler(
         sessions[session.id] = UserSession(
             userId = userId,
             session = safeSession,
-            tokenExpiresAt = tokenExpiresAt
+            tokenExpiresAt = tokenExpiresAt,
+            locale = (UserLang.fromAcceptLanguage(session.handshakeHeaders.getFirst(HttpHeaders.ACCEPT_LANGUAGE))
+                ?: UserLang.EN).locale
         )
         userToSessions.computeIfAbsent(userId) { ConcurrentHashMap.newKeySet() }.add(session.id)
 
@@ -124,22 +133,22 @@ class ChatWebSocketHandler(
             }
         } catch (e: JacksonException) {
             logger.warn("Invalid JSON from user={}", userSession.userId)
-            sendError(userSession.session, "INVALID_JSON", "Incoming JSON is invalid")
+            sendError(userSession, "INVALID_JSON", localized("error.chat.invalid-json"))
         } catch (e: ConversationNotFoundException) {
             logger.warn("Forbidden chat access attempt: user={}", userSession.userId)
-            sendError(userSession.session, "FORBIDDEN", "Conversation not available")
+            sendError(userSession, "FORBIDDEN", localized("error.chat.unavailable"))
         } catch (e: ConversationNotActiveException) {
-            sendError(userSession.session, "CONVERSATION_NOT_ACTIVE", "Doctor access is not approved for this conversation")
+            sendError(userSession, "CONVERSATION_NOT_ACTIVE", localized("error.conversation.not-active"))
         } catch (e: Exception) {
             logger.error("Failed to handle message from user={}", userSession.userId, e)
-            sendError(userSession.session, "INTERNAL_ERROR", "Could not process message")
+            sendError(userSession, "INTERNAL_ERROR", localized("error.chat.internal"))
         }
     }
 
     private fun handleSendMessage(userSession: UserSession, request: SendMessageRequestDto) {
         val content = request.content.trim()
         if (content.isEmpty() || content.length > MAX_CONTENT_LENGTH) {
-            sendError(userSession.session, "INVALID_CONTENT", "Message is empty or too long")
+            sendError(userSession, "INVALID_CONTENT", localized("error.chat.invalid-content"))
             return
         }
 
@@ -233,14 +242,14 @@ class ChatWebSocketHandler(
         return true
     }
 
-    private fun sendError(session: WebSocketSession, code: String, message: String) {
+    private fun sendError(userSession: UserSession, code: String, text: LocalizedText) {
         val json = objectMapper.writeValueAsString(
             OutgoingWebSocketMessage(
                 type = OutgoingWebSocketMessageType.ERROR,
-                payload = objectMapper.writeValueAsString(ErrorDto(code, message))
+                payload = objectMapper.writeValueAsString(ErrorDto(code, messageSource.resolve(text, userSession.locale)))
             )
         )
-        sendSafely(session, json)
+        sendSafely(userSession.session, json)
     }
 
     private fun sendSafely(session: WebSocketSession, json: String) {
@@ -255,6 +264,7 @@ class ChatWebSocketHandler(
         val userId: UserId,
         val session: WebSocketSession,
         val tokenExpiresAt: Instant,
+        val locale: Locale,
         val lastPongTimestamp: Long = System.currentTimeMillis()
     )
 }

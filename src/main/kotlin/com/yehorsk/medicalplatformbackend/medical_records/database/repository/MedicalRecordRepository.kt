@@ -18,6 +18,8 @@ interface MedicalRecordRepository :
 
     fun existsByAppointmentId(appointmentId: AppointmentId): Boolean
 
+    fun findByAppointmentId(appointmentId: AppointmentId): MedicalRecordEntity?
+
     // Doctor is loaded with the page because every list item shows the author's name
     @EntityGraph(attributePaths = ["doctor"])
     override fun findAll(spec: Specification<MedicalRecordEntity>, pageable: Pageable): Page<MedicalRecordEntity>

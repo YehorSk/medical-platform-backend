@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.export.controller
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
 import com.yehorsk.medicalplatformbackend.common.api.config.IpRateLimit
 import com.yehorsk.medicalplatformbackend.common.domain.type.ExportJobId
@@ -73,6 +74,6 @@ class ExportController(
     @DeleteMapping("/{exportId}")
     fun delete(@PathVariable exportId: ExportJobId): ApiResponse {
         exportService.delete(exportId)
-        return ApiResponse(message = "Export deleted")
+        return ApiResponse(message = localized("export.deleted"))
     }
 }

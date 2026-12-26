@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/fragments/layout :: page(#{email.verify.subject}, ~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p style="margin:0 0 20px;" th:text="#{email.verify.intro}">Please verify your email address.</p>
+    <p style="margin:0 0 20px;">
+        <a th:href="${verificationLink}" th:text="#{email.verify.button}"
+           style="display:inline-block; padding:12px 24px; border-radius:6px; background-color:#0b6fa4; color:#ffffff; font-weight:bold; text-decoration:none;">Verify email</a>
+    </p>
+    <!--/* Some email apps remove links that don't start with https:// */-->
+    <p style="margin:0 0 4px; font-size:13px; color:#52606d;" th:text="#{email.verify.link-hint}">If the button does not work, open this link:</p>
+    <p style="margin:0 0 20px; font-size:13px; word-break:break-all;" th:text="${verificationLink}">medicalplatform://app/verify-email</p>
+    <p style="margin:0;" th:text="#{email.verify.ignore}">You can ignore this email.</p>
+</th:block>
+</body>
+</html>

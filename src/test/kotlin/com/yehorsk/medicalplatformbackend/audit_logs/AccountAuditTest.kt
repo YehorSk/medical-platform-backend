@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.audit_logs
 
+import com.yehorsk.medicalplatformbackend.auth.service.UserLanguageService
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogEntity
@@ -71,7 +72,7 @@ class AccountAuditTest {
             jwt, users, mock(DoctorRepository::class.java), mock(MedicalCardRepository::class.java), PasswordEncoder(),
             mock(RefreshTokenRepository::class.java), loggedInAs(patient), mock(EmailVerificationService::class.java),
             mock(EventPublisher::class.java), mock(PushNotificationService::class.java), audit,
-            PasswordPolicy(emptySet()), mock(TermsService::class.java)
+            PasswordPolicy(emptySet()), mock(TermsService::class.java), mock(UserLanguageService::class.java)
         )
 
         assertFailsWith<InvalidTokenException> { service.refresh("secret-token") }

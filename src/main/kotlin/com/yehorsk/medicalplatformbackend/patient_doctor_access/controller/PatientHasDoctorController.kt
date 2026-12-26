@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.patient_doctor_access.controller
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.PatientHasDoctorResponseDto
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.PatientHasDoctorService
@@ -28,7 +29,7 @@ class PatientHasDoctorController(
         @RequestBody request: UserOrResIdRequest
     ): ApiResponseWithData<PatientHasDoctorResponseDto> {
         val response = service.patientGiveAccessToDoctor(request.id)
-        return ApiResponseWithData(data = response, message = "Access given to doctor")
+        return ApiResponseWithData(data = response, message = localized("doctor-access.given"))
     }
 
     @PostMapping("/revoke")
@@ -37,7 +38,7 @@ class PatientHasDoctorController(
         @RequestBody request: UserOrResIdRequest
     ): ApiResponseWithData<PatientHasDoctorResponseDto> {
         val response = service.revokeAccess(request.id)
-        return ApiResponseWithData(data = response, message = "Access revoked successfully")
+        return ApiResponseWithData(data = response, message = localized("doctor-access.revoked"))
     }
 
     @PostMapping("/my-patients/search")

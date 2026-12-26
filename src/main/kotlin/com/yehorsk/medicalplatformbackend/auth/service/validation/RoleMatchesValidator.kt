@@ -18,7 +18,7 @@ class RoleMatchesValidator: ConstraintValidator<RoleMatches, RegisterRequestDto>
 
         if (!valid) {
             context.disableDefaultConstraintViolation()
-            context.buildConstraintViolationWithTemplate("Role is invalid")
+            context.buildConstraintViolationWithTemplate(context.defaultConstraintMessageTemplate)
                 .addPropertyNode("role")
                 .addConstraintViolation()
         }

@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.auth.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditFailureReason
@@ -41,7 +42,7 @@ class PasswordResetService(
         private const val MAX_ATTEMPTS = 5
 
         // Same message whether or not the email has an account
-        const val RESET_REQUESTED_MESSAGE = "If an account exists for this email, a reset code has been sent"
+        val RESET_REQUESTED_MESSAGE = localized("auth.reset-code.sent")
 
         private fun codeKey(userId: UserId) = "reset:code:$userId"
 
@@ -70,7 +71,8 @@ class PasswordResetService(
                 email = user.email,
                 username = "${user.firstName} ${user.lastName}",
                 passwordResetToken = otp,
-                expiresInMinutes = OTP_TTL_MINUTES
+                expiresInMinutes = OTP_TTL_MINUTES,
+                lang = user.lang
             )
         )
 
@@ -82,7 +84,7 @@ class PasswordResetService(
     @Transactional
     fun verifyCode(request: VerifyResetTokenRequestDto): ApiResponse{
         checkResetCode(request.email, request.code)
-        return ApiResponse(message = "Code verified")
+        return ApiResponse(message = localized("auth.reset-code.verified"))
     }
 
     @Transactional
@@ -101,7 +103,7 @@ class PasswordResetService(
         clearResetState(userId, request.email)
         authEventService.record(userId, AuditLogAction.PASSWORD_RESET)
         eventPublisher.publishAfterCommit(UserEvent.PasswordChanged(userId = userId))
-        return ApiResponse(message = "Password has been reset")
+        return ApiResponse(message = localized("auth.password.reset"))
     }
 
     /** Removes any outstanding reset code and attempt counter, e.g. after the password was changed. */

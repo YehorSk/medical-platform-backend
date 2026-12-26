@@ -1,5 +1,7 @@
 package com.yehorsk.medicalplatformbackend.auth.service
 
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditFailureReason
@@ -55,10 +57,11 @@ class AuthService(
     private val authEventService: AuthEventService,
     private val passwordPolicy: PasswordPolicy,
     private val termsService: TermsService,
+    private val userLanguageService: UserLanguageService,
 ) {
 
     @Transactional
-    fun register(request: RegisterRequestDto): ApiResponse {
+    fun register(request: RegisterRequestDto, acceptLanguage: String? = null): ApiResponse {
 
         if (userRepository.findByEmail(request.email) != null) {
             throw UserAlreadyExistException()
@@ -71,7 +74,8 @@ class AuthService(
             hashedPassword = passwordEncoder.encode(request.password)!!,
             firstName = request.firstName,
             lastName = request.lastName,
-            role = request.role.toUserRole()
+            role = request.role.toUserRole(),
+            lang = request.lang ?: UserLang.fromAcceptLanguage(acceptLanguage) ?: UserLang.EN
         )
         termsService.markAccepted(user)
 
@@ -107,12 +111,13 @@ class AuthService(
                 userId = user.id!!,
                 email = user.email,
                 username = "${user.firstName} ${user.lastName}",
-                verificationToken = token
+                verificationToken = token,
+                lang = user.lang
             )
         )
 
         return ApiResponse(
-            message = "Registration successful. Please verify your email."
+            message = localized("auth.registered")
         )
     }
 
@@ -139,6 +144,9 @@ class AuthService(
 
         authEventService.record(userId, AuditLogAction.LOGIN)
 
+        // Only after every check above, so nobody can change the language of an account they can't sign in to
+        request.lang?.let { userLanguageService.change(user, it) }
+
         return user.id?.let { id ->
             val accessToken = jwtService.generateAccessToken(id, user.role)
             val refreshToken = jwtService.generateRefreshToken(id, user.role)
@@ -153,7 +161,7 @@ class AuthService(
                     accessToken = accessToken,
                     refreshToken = refreshToken
                 ),
-                message = "Login successful"
+                message = localized("auth.logged-in")
             )
         } ?: throw UserDoesNotExistException()
     }
@@ -202,7 +210,7 @@ class AuthService(
         refreshTokenRepository.deleteByUserId(userId)
         pushNotificationService.unregisterAllDevices(userId)
         authEventService.record(userId, AuditLogAction.LOGOUT)
-        return ApiResponse(message = "Logged out successfully")
+        return ApiResponse(message = localized("auth.logged-out"))
     }
 
     private fun storeRefreshToken(userId: UserId, token: String){

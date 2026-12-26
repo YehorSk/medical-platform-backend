@@ -40,6 +40,8 @@ import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.WeekDay
 import com.yehorsk.medicalplatformbackend.doctor.database.repository.DoctorRepository
 import com.yehorsk.medicalplatformbackend.medical_card.database.repository.MedicalCardRepository
+import com.yehorsk.medicalplatformbackend.medical_records.database.repository.MedicalRecordRepository
+import com.yehorsk.medicalplatformbackend.medical_records.service.canBeViewedBy
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.repository.PatientHasDoctorRepository
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.AccessStatus
 import com.yehorsk.medicalplatformbackend.doctor.database.repository.DoctorScheduleRepository
@@ -63,7 +65,8 @@ class AppointmentService(
     private val medicalCardRepository: MedicalCardRepository,
     private val patientHasDoctorRepository: PatientHasDoctorRepository,
     private val eventPublisher: EventPublisher,
-    private val auditLogService: AuditLogService
+    private val auditLogService: AuditLogService,
+    private val medicalRecordRepository: MedicalRecordRepository
 ) {
 
     object AppointmentConstants {
@@ -326,14 +329,19 @@ class AppointmentService(
         // Patients opening their own appointment are not audited
         if (isDoctor) audit(currentUser, appointment, AuditLogAction.READ, "Opened appointment $appointmentId")
 
+        // Hidden when the user could not open the record, e.g. a doctor whose access was revoked
+        val medicalRecordId = medicalRecordRepository.findByAppointmentId(appointmentId)
+            ?.takeIf { it.canBeViewedBy(currentUser.id!!) }
+            ?.id
+
         return when (currentUser.role) {
 
             UserRole.DOCTOR -> {
                 val med = getMedicalCardForDoctorView(appointment.patient.id!!, currentUser.id!!)
-                appointment.toDoctorAppointmentResponseDto(med)
+                appointment.toDoctorAppointmentResponseDto(med, medicalRecordId)
             }
 
-            UserRole.PATIENT -> appointment.toPatientAppointmentResponseDto()
+            UserRole.PATIENT -> appointment.toPatientAppointmentResponseDto(medicalRecordId)
 
             UserRole.ADMIN -> appointment.toAdminAppointmentResponseDto()
         }
@@ -427,7 +435,7 @@ class AppointmentService(
 
         val allowedTransitions = validTransitions[currentStatus] ?: emptyList()
         if (newStatus !in allowedTransitions) {
-            throw InvalidAppointmentStatusTransitionException(currentStatus.name, newStatus.name)
+            throw InvalidAppointmentStatusTransitionException()
         }
     }
 

@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.medical_records.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
@@ -72,10 +73,10 @@ class MedicalRecordAttachmentService(
 
     fun validateFiles(files: List<MultipartFile>, alreadyAttached: Int = 0): List<ValidatedFile> {
         if (alreadyAttached + files.size > props.maxFilesPerRecord) {
-            throw InvalidAttachmentException("A medical record can have at most ${props.maxFilesPerRecord} attachments")
+            throw InvalidAttachmentException(localized("error.attachment.too-many", props.maxFilesPerRecord))
         }
         return files.map { file ->
-            if (file.isEmpty) throw InvalidAttachmentException("File '${file.originalFilename}' is empty")
+            if (file.isEmpty) throw InvalidAttachmentException(localized("error.attachment.empty", file.originalFilename.orEmpty()))
             val detected = file.inputStream.use { tika.detect(it, file.originalFilename) }
             if (detected !in props.allowedContentTypes) {
                 logger.warn("Rejected upload: detected type {}", detected)
@@ -127,7 +128,7 @@ class MedicalRecordAttachmentService(
             )
             throw MedicalRecordNotFoundException()
         }
-        if (files.isEmpty()) throw InvalidAttachmentException("No files provided")
+        if (files.isEmpty()) throw InvalidAttachmentException(localized("error.attachment.none"))
 
         val validated = validateFiles(files, alreadyAttached = countActiveAttachments(recordId))
         val stored = storeAttachments(record, currentUser, validated)
@@ -217,16 +218,16 @@ class MedicalRecordAttachmentService(
     private fun validateFilter(request: GetAttachmentsWithFilterDto) {
         val maxSearch = MedicalRecordListAccess.MAX_SEARCH_LENGTH
         if (request.search != null && request.search.length > maxSearch) {
-            throw InvalidMedicalRecordFilterException("Search text must be at most $maxSearch characters")
+            throw InvalidMedicalRecordFilterException(localized("error.search-too-long", maxSearch))
         }
         if ((request.recordTypes?.size ?: 0) > MedicalRecordType.entries.size ||
             (request.kinds?.size ?: 0) > AttachmentKind.entries.size ||
             (request.statuses?.size ?: 0) > AttachmentStatus.entries.size
         ) {
-            throw InvalidMedicalRecordFilterException("Too many filter values")
+            throw InvalidMedicalRecordFilterException(localized("error.too-many-filter-values"))
         }
         if (request.from != null && request.to != null && request.from.isAfter(request.to)) {
-            throw InvalidMedicalRecordFilterException("'from' must not be after 'to'")
+            throw InvalidMedicalRecordFilterException(localized("error.date-range"))
         }
     }
 

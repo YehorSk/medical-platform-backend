@@ -37,12 +37,14 @@ class AuditLogEventListener(
             mailService.sendMedicalCardAccessedEmail(
                 email = patient.email,
                 username = "${patient.firstName} ${patient.lastName}".trim(),
-                doctorUsername = "${doctor.firstName} ${doctor.lastName}".trim()
+                doctorUsername = "${doctor.firstName} ${doctor.lastName}".trim(),
+                lang = patient.lang
             )
         } catch (e: Exception) {
+            // Only the error type: mail errors can contain the recipient's address
             logger.error(
-                "Failed to send medical-card-accessed email for patient {} (doctor {})",
-                event.patientId, event.doctorId, e
+                "Failed to send medical-card-accessed email for patient {} (doctor {}): {}",
+                event.patientId, event.doctorId, e.javaClass.simpleName
             )
         }
     }

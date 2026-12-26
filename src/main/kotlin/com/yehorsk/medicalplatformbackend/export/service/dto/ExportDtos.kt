@@ -8,7 +8,7 @@ import jakarta.validation.constraints.NotNull
 import java.time.Instant
 
 data class CreateExportRequestDto(
-    @field:NotNull
+    @field:NotNull(message = "{validation.required}")
     val recordId: MedicalRecordId?,
 )
 

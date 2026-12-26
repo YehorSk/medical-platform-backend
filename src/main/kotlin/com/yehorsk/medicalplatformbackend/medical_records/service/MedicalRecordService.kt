@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.medical_records.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.appointments.database.model.AppointmentStatus
 import com.yehorsk.medicalplatformbackend.appointments.database.repository.AppointmentRepository
@@ -133,7 +134,7 @@ class MedicalRecordService(
         return MedicalRecordCreatedResponseDto(
             id = saved.id!!,
             attachments = attachments,
-            message = "Medical record created successfully"
+            message = localized("medical-record.created")
         )
     }
 
@@ -201,13 +202,13 @@ class MedicalRecordService(
 
     private fun validateFilter(request: GetMedicalRecordsWithFilterDto) {
         if (request.search != null && request.search.length > MAX_SEARCH_LENGTH) {
-            throw InvalidMedicalRecordFilterException("Search text must be at most $MAX_SEARCH_LENGTH characters")
+            throw InvalidMedicalRecordFilterException(localized("error.search-too-long", MAX_SEARCH_LENGTH))
         }
         if (request.types != null && request.types.size > MedicalRecordType.entries.size) {
-            throw InvalidMedicalRecordFilterException("Too many record types")
+            throw InvalidMedicalRecordFilterException(localized("error.too-many-filter-values"))
         }
         if (request.from != null && request.to != null && request.from.isAfter(request.to)) {
-            throw InvalidMedicalRecordFilterException("'from' must not be after 'to'")
+            throw InvalidMedicalRecordFilterException(localized("error.date-range"))
         }
     }
 

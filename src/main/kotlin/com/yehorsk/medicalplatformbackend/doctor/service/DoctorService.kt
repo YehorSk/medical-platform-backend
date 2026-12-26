@@ -6,7 +6,6 @@ import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedRespons
 import com.yehorsk.medicalplatformbackend.chat.database.repository.ConversationRepository
 import com.yehorsk.medicalplatformbackend.common.domain.type.DoctorId
 import com.yehorsk.medicalplatformbackend.common.domain.type.SpecializationId
-import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorResponseDto
 import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
 import com.yehorsk.medicalplatformbackend.doctor.database.repository.DoctorRepository
@@ -14,13 +13,17 @@ import com.yehorsk.medicalplatformbackend.doctor.database.repository.Specializat
 import com.yehorsk.medicalplatformbackend.doctor.database.repository.specification.DoctorSpecification
 import com.yehorsk.medicalplatformbackend.doctor.exceptions.types.*
 import com.yehorsk.medicalplatformbackend.doctor.mappers.toDoctorResponseDto
+import com.yehorsk.medicalplatformbackend.doctor.mappers.toDoctorSummaryDto
 import com.yehorsk.medicalplatformbackend.doctor.mappers.toPatientHasDoctorResponseDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.request.ChangeDoctorApprovalStatusDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.request.GetDoctorsWithFilterDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorDetailsResponseDto
+import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorSummaryDto
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.repository.PatientHasDoctorRepository
 import jakarta.transaction.Transactional
+import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Pageable
+import org.springframework.data.domain.Sort
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.stereotype.Service
 
@@ -57,17 +60,24 @@ class DoctorService(
 
     @Transactional
     @PreAuthorize("isAuthenticated()")
-    fun getAllDoctors(request: GetDoctorsWithFilterDto, pageable: Pageable): PagedResponseDto<DoctorResponseDto> {
+    fun getAllDoctors(request: GetDoctorsWithFilterDto, pageable: Pageable): PagedResponseDto<DoctorSummaryDto> {
         val patientId = if(request.getPatientDoctors) currentUserProvider.getCurrentUserId() else null
         val specs = DoctorSpecification.buildDynamicSpecification(request, patientId)
-        val pagedResponse = doctorRepository.findAll(specs)
+        val pageRequest = PageRequest.of(
+            pageable.pageNumber,
+            pageable.pageSize.coerceAtMost(MAX_PAGE_SIZE),
+            Sort.by("user.lastName", "user.firstName", "id")
+        )
+        val result = doctorRepository.findAll(specs, pageRequest)
 
         return PagedResponseDto(
-                content = pagedResponse.map { it.toDoctorResponseDto() },
-                page = 0,
-                size = pagedResponse.size,
-                hasNext = false
-            )
+            content = result.content.map { it.toDoctorSummaryDto() },
+            page = result.number,
+            size = result.size,
+            hasNext = result.hasNext(),
+            totalElements = result.totalElements,
+            totalPages = result.totalPages
+        )
     }
 
     @Transactional
@@ -106,4 +116,7 @@ class DoctorService(
         )
     }
 
+    private companion object {
+        const val MAX_PAGE_SIZE = 50
+    }
 }

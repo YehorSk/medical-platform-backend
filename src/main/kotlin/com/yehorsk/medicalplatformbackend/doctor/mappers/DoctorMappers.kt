@@ -4,6 +4,7 @@ import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.DoctorEntity
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.ClinicResponseDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorResponseDto
+import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorSummaryDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorUserResponseDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.PatientHasDoctorResponseDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.SpecializationResponseDto
@@ -50,6 +51,15 @@ fun PatientHasDoctorEntity.toPatientHasDoctorResponseDto() = PatientHasDoctorRes
     initiatedBy = initiatedBy,
     createdAt = createdAt.toString(),
     updatedAt = updatedAt.toString()
+)
+
+fun DoctorEntity.toDoctorSummaryDto() = DoctorSummaryDto(
+    id = id!!,
+    title = user?.title ?: "",
+    firstName = user?.firstName ?: "",
+    lastName = user?.lastName ?: "",
+    specialization = specialization?.name,
+    clinicName = workplace?.clinic?.name
 )
 
 fun UserEntity.toDoctorUserResponseDto() = DoctorUserResponseDto(

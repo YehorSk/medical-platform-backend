@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.doctor.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.common.domain.type.DoctorId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.appointments.database.model.AppointmentStatus
@@ -70,7 +71,7 @@ class DoctorScheduleService(
 
         doctorScheduleRepository.saveAll(newSchedules)
 
-        return ApiResponse(message = "Schedule updated successfully")
+        return ApiResponse(message = localized("doctor.schedule-updated"))
     }
 
     @Transactional
@@ -108,7 +109,7 @@ class DoctorScheduleService(
         doctorRepository.findDoctorEntityById(doctorId) ?: throw DoctorDoesNotExistException()
 
         if (month !in 1..12) {
-            throw InvalidScheduleException("Invalid month: $month")
+            throw InvalidScheduleException(localized("error.schedule.invalid-month"))
         }
 
         val schedules = doctorScheduleRepository.findAllByDoctorId(doctorId)

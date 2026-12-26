@@ -13,14 +13,14 @@ data class CreateAppointmentRequestDto(
     // Kept only so requests that still send it are rejected instead of silently creating a second booking.
     val appointmentId: AppointmentId? = null,
 
-    @field:NotNull
+    @field:NotNull(message = "{validation.required}")
     var doctorId: UserId,
 
-    @field:NotNull
+    @field:NotNull(message = "{validation.required}")
     @field:JsonFormat(pattern = "yyyy-MM-dd")
     var date: LocalDate,
 
-    @field:NotNull
+    @field:NotNull(message = "{validation.required}")
     @field:JsonFormat(pattern = "HH:mm")
     var time: LocalTime,
 

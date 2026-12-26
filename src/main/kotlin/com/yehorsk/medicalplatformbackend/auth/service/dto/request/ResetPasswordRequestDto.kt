@@ -8,14 +8,14 @@ import jakarta.validation.constraints.Size
 
 @PasswordMatches
 data class ResetPasswordRequestDto(
-    @field:NotBlank(message = "Email is required")
-    @field:Email
+    @field:NotBlank(message = "{validation.email.required}")
+    @field:Email(message = "{validation.email.invalid}")
     val email: String,
-    @field:NotBlank(message = "Password is required")
-    @field:Size(max = PasswordPolicy.MAX_LENGTH, message = "Password is too long")
+    @field:NotBlank(message = "{validation.password.required}")
+    @field:Size(max = PasswordPolicy.MAX_LENGTH, message = "{validation.password.too-long}")
     val password: String,
-    @field:NotBlank(message = "Password confirmation is required")
+    @field:NotBlank(message = "{validation.password.confirmation-required}")
     val passwordConfirm: String,
-    @field:NotBlank(message = "Code is required")
+    @field:NotBlank(message = "{validation.code.required}")
     val code: String,
 )

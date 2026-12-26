@@ -108,7 +108,7 @@ class TermsAcceptanceInterceptorTest {
                 "SpecializationController.getById",
                 "UserController.acceptTerms",
                 "UserController.changePassword",
-                "UserController.me",
+                "UserController.me", "UserController.updateLanguage",
             ),
             open
         )

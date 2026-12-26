@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.medical_records.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
@@ -40,7 +41,7 @@ class MedicalRecordListAccess(
             UserRole.PATIENT -> forPatient(user, patientId, subject, what)
             UserRole.DOCTOR -> forDoctor(
                 user,
-                patientId ?: throw InvalidMedicalRecordFilterException("patientId is required"),
+                patientId ?: throw InvalidMedicalRecordFilterException(localized("error.medical-record.patient-required")),
                 subject,
                 what
             )
@@ -87,7 +88,7 @@ class MedicalRecordListAccess(
         fun pageRequest(page: Int, size: Int, direction: Sort.Direction): PageRequest = PageRequest.of(
             page.coerceAtLeast(0),
             size.coerceIn(1, MAX_PAGE_SIZE),
-            Sort.by(direction, "createdAt")
+            Sort.by(direction, "createdAt", "id")
         )
     }
 }

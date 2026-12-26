@@ -5,7 +5,7 @@ import jakarta.validation.Valid
 import jakarta.validation.constraints.NotEmpty
 
 data class UpdateScheduleRequestDto(
-    @field:NotEmpty(message = "Schedules list cannot be empty")
+    @field:NotEmpty(message = "{validation.schedule.required}")
     @field:Valid
     val schedules: List<DayScheduleDto>
 )

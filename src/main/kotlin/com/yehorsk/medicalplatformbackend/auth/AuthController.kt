@@ -1,5 +1,8 @@
 package com.yehorsk.medicalplatformbackend.auth
 
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.http.HttpHeaders
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.auth.service.AuthService
 import com.yehorsk.medicalplatformbackend.auth.service.EmailVerificationService
 import com.yehorsk.medicalplatformbackend.auth.service.PasswordResetService
@@ -41,9 +44,10 @@ class AuthController(
         unit = TimeUnit.HOURS
     )
     fun register(
-        @Valid @RequestBody request: RegisterRequestDto
+        @Valid @RequestBody request: RegisterRequestDto,
+        @RequestHeader(HttpHeaders.ACCEPT_LANGUAGE, required = false) acceptLanguage: String?
     ): ApiResponse {
-        return authService.register(request)
+        return authService.register(request, acceptLanguage)
     }
 
     @PostMapping("/login")
@@ -129,7 +133,7 @@ class AuthController(
             emailVerificationService
                 .resendEmailVerification(request.email)
         }
-        return ApiResponse("If this email exists and is not verified, a verification link has been sent")
+        return ApiResponse(localized("auth.verification.sent"))
     }
 
     @PostMapping("/verify")

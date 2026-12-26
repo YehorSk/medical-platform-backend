@@ -13,6 +13,7 @@ import com.yehorsk.medicalplatformbackend.medical_card.database.entity.BloodType
 import com.yehorsk.medicalplatformbackend.medical_card.database.entity.Gender
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
 import com.yehorsk.medicalplatformbackend.auth.service.mappers.toUserResponseDto
+import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordId
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -42,7 +43,10 @@ fun UserEntity.toAppointmentDoctorDto() = AppointmentDoctorDto(
     specialization = doctor?.specialization?.name ?: ""
 )
 
-fun AppointmentEntity.toDoctorAppointmentResponseDto(medicalCard: MedicalCardEntity? = null): DoctorAppointmentResponseDto {
+fun AppointmentEntity.toDoctorAppointmentResponseDto(
+    medicalCard: MedicalCardEntity? = null,
+    medicalRecordId: MedicalRecordId? = null
+): DoctorAppointmentResponseDto {
     val zonedDateTime = dateTime.atZone(ZoneId.systemDefault())
 
     return DoctorAppointmentResponseDto(
@@ -54,11 +58,12 @@ fun AppointmentEntity.toDoctorAppointmentResponseDto(medicalCard: MedicalCardEnt
         date = zonedDateTime.toLocalDate(),
         time = zonedDateTime.toLocalTime(),
         createdAt = createdAt,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        medicalRecordId = medicalRecordId
     )
 }
 
-fun AppointmentEntity.toPatientAppointmentResponseDto(): PatientAppointmentResponseDto {
+fun AppointmentEntity.toPatientAppointmentResponseDto(medicalRecordId: MedicalRecordId? = null): PatientAppointmentResponseDto {
     val zonedDateTime = dateTime.atZone(ZoneId.systemDefault())
 
     return PatientAppointmentResponseDto(
@@ -69,7 +74,8 @@ fun AppointmentEntity.toPatientAppointmentResponseDto(): PatientAppointmentRespo
         date = zonedDateTime.toLocalDate(),
         time = zonedDateTime.toLocalTime(),
         createdAt = createdAt,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        medicalRecordId = medicalRecordId
     )
 }
 

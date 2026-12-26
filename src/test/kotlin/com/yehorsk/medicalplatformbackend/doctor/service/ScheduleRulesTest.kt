@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.doctor.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.WeekDay
 import com.yehorsk.medicalplatformbackend.doctor.exceptions.types.InvalidScheduleException
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.DayScheduleDto
@@ -42,7 +43,7 @@ class ScheduleRulesTest {
         val e = assertFailsWith<InvalidScheduleException> {
             ScheduleRules.validate(listOf(day(start = "12:00", end = "09:00")))
         }
-        assertEquals("Start time must be before end time for MONDAY", e.message)
+        assertEquals(localized("error.schedule.start-after-end", localized("weekday.MONDAY")), e.text)
     }
 
     @Test

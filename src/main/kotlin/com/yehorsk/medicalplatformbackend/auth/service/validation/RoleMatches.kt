@@ -8,7 +8,7 @@ import kotlin.reflect.KClass
 @Retention(AnnotationRetention.RUNTIME)
 @Constraint(validatedBy = [RoleMatchesValidator::class])
 annotation class RoleMatches(
-    val message: String = "Invalid role",
+    val message: String = "{validation.role.invalid}",
     val groups: Array<KClass<*>> = [],
     val payload: Array<KClass<out Payload>> = []
 )

@@ -18,7 +18,7 @@ internal object PdfLabels {
         AttachmentKind.IMAGE -> "Image"
         AttachmentKind.PDF -> "PDF document"
         AttachmentKind.DICOM -> "DICOM scan"
-        AttachmentKind.TEXT -> "Text file"
+        AttachmentKind.TEXT -> "Text fi le"
         null -> "File"
     }
 

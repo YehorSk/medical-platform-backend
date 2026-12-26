@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.common.domain.events.user
 
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
 import com.yehorsk.medicalplatformbackend.common.domain.events.MedConnectEvent
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import java.time.Instant
@@ -16,6 +17,7 @@ sealed class UserEvent(
         val email: String,
         val username: String,
         val verificationToken: String,
+        val lang: UserLang = UserLang.EN,
         override val eventKey: String = UserEventConstants.USER_CREATED_KEY
     ): UserEvent(), MedConnectEvent
 
@@ -31,6 +33,7 @@ sealed class UserEvent(
         val email: String,
         val username: String,
         val verificationToken: String,
+        val lang: UserLang = UserLang.EN,
         override val eventKey: String = UserEventConstants.USER_REQUEST_RESEND_VERIFICATION
     ): UserEvent(), MedConnectEvent
 
@@ -40,6 +43,7 @@ sealed class UserEvent(
         val username: String,
         val passwordResetToken: String,
         val expiresInMinutes: Long,
+        val lang: UserLang = UserLang.EN,
         override val eventKey: String = UserEventConstants.USER_REQUEST_RESET_PASSWORD
     ): UserEvent(), MedConnectEvent
 

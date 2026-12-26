@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.export.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
@@ -95,7 +96,7 @@ class ExportService(
     @Transactional(readOnly = true)
     fun getMyExports(page: Int, size: Int): PagedResponseDto<ExportJobResponseDto> {
         if (page < 0 || size !in 1..MAX_PAGE_SIZE) {
-            throw InvalidExportRequestException("page must be >= 0 and size between 1 and $MAX_PAGE_SIZE")
+            throw InvalidExportRequestException(localized("error.export.invalid-page", MAX_PAGE_SIZE))
         }
         val userId = currentUserProvider.getCurrentUserEntity().id!!
         val result = exportJobRepository.findAllByRequestedByIdAndStatusInOrderByCreatedAtDesc(

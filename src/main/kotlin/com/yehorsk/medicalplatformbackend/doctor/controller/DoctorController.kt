@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.doctor.controller
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
 import com.yehorsk.medicalplatformbackend.common.api.config.AllowedWithoutTerms
 import com.yehorsk.medicalplatformbackend.common.api.config.IpRateLimit
@@ -11,7 +12,7 @@ import com.yehorsk.medicalplatformbackend.doctor.service.DoctorService
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.request.ChangeDoctorApprovalStatusDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.request.GetDoctorsWithFilterDto
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorDetailsResponseDto
-import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorResponseDto
+import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorSummaryDto
 import org.springframework.data.domain.Pageable
 import org.springframework.data.web.PageableDefault
 import org.springframework.security.access.prepost.PreAuthorize
@@ -53,7 +54,7 @@ class DoctorController(
     fun getAllDoctors(
         @RequestBody request: GetDoctorsWithFilterDto,
         @PageableDefault(size = 10) pageable: Pageable
-    ): PagedResponseDto<DoctorResponseDto> {
+    ): PagedResponseDto<DoctorSummaryDto> {
         return doctorService.getAllDoctors(request, pageable)
     }
 
@@ -63,7 +64,7 @@ class DoctorController(
         @PathVariable specializationId: SpecializationId
     ): ApiResponse {
         doctorService.setSpecialization(specializationId)
-        return ApiResponse(message = "Specialization set")
+        return ApiResponse(message = localized("doctor.specialization-set"))
     }
 
     @DeleteMapping("/specializations/{specializationId}")

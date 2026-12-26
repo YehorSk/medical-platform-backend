@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/fragments/layout :: page(#{email.card-accessed.subject}, ~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p style="margin:0 0 16px;" th:text="#{email.card-accessed.intro(${doctorUsername})}">Your medical card was opened.</p>
+    <p style="margin:0;" th:text="#{email.card-accessed.recorded}">This access has been recorded.</p>
+</th:block>
+</body>
+</html>

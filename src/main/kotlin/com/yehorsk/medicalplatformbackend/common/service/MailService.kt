@@ -1,57 +1,88 @@
 package com.yehorsk.medicalplatformbackend.common.service
 
-import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
+import com.yehorsk.medicalplatformbackend.common.i18n.resolve
+import jakarta.mail.internet.MimeMessage
+import org.eclipse.angus.mail.smtp.SMTPAddressFailedException
+import org.eclipse.angus.mail.smtp.SMTPSendFailedException
+import org.eclipse.angus.mail.smtp.SMTPSenderFailedException
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
-import org.springframework.mail.SimpleMailMessage
+import org.springframework.context.MessageSource
+import org.springframework.mail.MailAuthenticationException
+import org.springframework.mail.MailException
+import org.springframework.mail.MailSendException
 import org.springframework.mail.javamail.JavaMailSender
 import org.springframework.mail.javamail.MimeMessageHelper
 import org.springframework.stereotype.Service
 import org.springframework.web.util.UriComponentsBuilder
+import org.thymeleaf.ITemplateEngine
+import org.thymeleaf.context.Context
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
+/**
+ * Sends the emails in templates/email, in the recipient's language.
+ * Subjects never contain user data; template values are HTML-escaped by Thymeleaf.
+ *
+ * Short failures are retried here with a growing delay. Callers must catch what is still thrown and must not log it
+ * in full: mail errors can quote the recipient's address.
+ */
 @Service
 class MailService(
     private val mailSender: JavaMailSender,
+    private val templateEngine: ITemplateEngine,
+    private val messageSource: MessageSource,
     @param:Value($$"${spring.mail.from}")
-    private val from: String
+    private val from: String,
+    @param:Value($$"${medical-platform.mail.retry-backoff:PT2S}")
+    private val retryBackoff: Duration
 ) {
+
+    private val logger = LoggerFactory.getLogger(javaClass)
 
     fun sendPasswordResetEmail(
         email: String,
         username: String,
-        userId: UserId,
         token: String,
-        expiresIn: Duration
-    ) {
-        sendPlainText(
-            to = email,
-            subject = "Reset your password",
-            body = "Hello $username this is your token $token it expires in $expiresIn"
+        expiresIn: Duration,
+        lang: UserLang
+    ) = send(
+        to = email,
+        lang = lang,
+        template = "password-reset",
+        subjectKey = "email.password-reset.subject",
+        variables = mapOf(
+            "username" to username,
+            "code" to token,
+            "expiresInMinutes" to expiresIn.toMinutes()
         )
-    }
+    )
 
     fun sendPasswordChangedEmail(
         email: String,
         username: String,
-        changedAt: Instant
-    ) {
-        val time = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC).format(changedAt)
-        sendPlainText(
-            to = email,
-            subject = "Your password was changed",
-            body = "Hello $username, the password for your account was changed on $time. " +
-                "If this wasn't you, reset your password right away using \"Forgot password\" in the app."
+        changedAt: Instant,
+        lang: UserLang
+    ) = send(
+        to = email,
+        lang = lang,
+        template = "password-changed",
+        subjectKey = "email.password-changed.subject",
+        variables = mapOf(
+            "username" to username,
+            "changedAt" to CHANGED_AT_FORMAT.format(changedAt)
         )
-    }
+    )
 
     fun sendVerificationEmail(
         email: String,
         username: String,
-        userId: UserId,
-        token: String
+        token: String,
+        lang: UserLang
     ) {
         val verificationLink = UriComponentsBuilder
             .newInstance()
@@ -62,44 +93,77 @@ class MailService(
             .build()
             .toUriString()
 
-        sendPlainText(
+        send(
             to = email,
-            subject = "Verify your email",
-            body = "Click here: $verificationLink"
+            lang = lang,
+            template = "verify-email",
+            subjectKey = "email.verify.subject",
+            variables = mapOf("username" to username, "verificationLink" to verificationLink)
         )
-    }
-
-    fun sendPlainText(to: String, subject: String, body: String) {
-        println("Sending email to $to")
-        val message = SimpleMailMessage()
-        message.setTo(to)
-        message.from = from
-        message.subject = subject
-        message.text = body
-        mailSender.send(message)
-    }
-
-    fun sendHtml(to: String, subject: String, body: String) {
-        val message = mailSender.createMimeMessage()
-        val helper = MimeMessageHelper(message, "UTF-8")
-        helper.setFrom(from)
-        helper.setTo(to)
-        helper.setSubject(subject)
-        helper.setText(body, true)
-        mailSender.send(message)
     }
 
     fun sendMedicalCardAccessedEmail(
         email: String,
         username: String,
-        doctorUsername: String
-    ) {
-        sendPlainText(
-            to = email,
-            subject = "Medical card access notice",
-            body = "Hello $username, your medical card was accessed by $doctorUsername. This access has been recorded."
-        )
+        doctorUsername: String,
+        lang: UserLang
+    ) = send(
+        to = email,
+        lang = lang,
+        template = "medical-card-accessed",
+        subjectKey = "email.card-accessed.subject",
+        variables = mapOf("username" to username, "doctorUsername" to doctorUsername)
+    )
+
+    private fun send(to: String, lang: UserLang, template: String, subjectKey: String, variables: Map<String, Any>) {
+        val message = mailSender.createMimeMessage()
+        val helper = MimeMessageHelper(message, "UTF-8")
+        helper.setFrom(from)
+        helper.setTo(to)
+        helper.setSubject(messageSource.resolve(localized(subjectKey), lang.locale))
+        helper.setText(templateEngine.process("email/$template", Context(lang.locale, variables)), true)
+        sendWithRetry(message, template)
     }
 
+    private fun sendWithRetry(message: MimeMessage, template: String) {
+        for (attempt in 1..MAX_ATTEMPTS) {
+            try {
+                mailSender.send(message)
+                return
+            } catch (e: MailException) {
+                val code = smtpCode(e)
+                logger.warn(
+                    "Sending email {} failed, attempt {}/{} ({}, SMTP code {})",
+                    template, attempt, MAX_ATTEMPTS, e.javaClass.simpleName, code ?: "none"
+                )
+                if (attempt == MAX_ATTEMPTS || isPermanent(e, code)) throw e
+                Thread.sleep(retryBackoff.multipliedBy(1L shl (attempt - 1)).toMillis())
+            }
+        }
+    }
 
+    // Wrong login, or a 5xx reply such as a rejected address or a used-up sending limit: trying again can't help
+    private fun isPermanent(e: MailException, smtpCode: Int?): Boolean =
+        e is MailAuthenticationException || (smtpCode != null && smtpCode >= 500)
+
+    private fun smtpCode(e: MailException): Int? {
+        val roots = listOf<Throwable>(e) + (e as? MailSendException)?.messageExceptions.orEmpty()
+        return roots.asSequence()
+            .flatMap { root -> generateSequence(root) { it.cause } }
+            .firstNotNullOfOrNull {
+                when (it) {
+                    is SMTPAddressFailedException -> it.returnCode
+                    is SMTPSenderFailedException -> it.returnCode
+                    is SMTPSendFailedException -> it.returnCode
+                    else -> null
+                }
+            }
+    }
+
+    private companion object {
+        const val MAX_ATTEMPTS = 3
+
+        val CHANGED_AT_FORMAT: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC)
+    }
 }

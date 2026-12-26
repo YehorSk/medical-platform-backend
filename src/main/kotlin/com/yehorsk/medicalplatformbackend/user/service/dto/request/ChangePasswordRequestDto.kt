@@ -7,12 +7,12 @@ import jakarta.validation.constraints.Size
 
 @PasswordMatches
 data class ChangePasswordRequestDto(
-    @field:NotBlank(message = "Current password is required")
+    @field:NotBlank(message = "{validation.password.current-required}")
     val currentPassword: String,
-    @field:NotBlank(message = "New password is required")
-    @field:Size(max = PasswordPolicy.MAX_LENGTH, message = "Password is too long")
+    @field:NotBlank(message = "{validation.password.new-required}")
+    @field:Size(max = PasswordPolicy.MAX_LENGTH, message = "{validation.password.too-long}")
     val password: String,
-    @field:NotBlank(message = "Password confirmation is required")
+    @field:NotBlank(message = "{validation.password.confirmation-required}")
     val passwordConfirm: String,
 )
 

@@ -4,16 +4,19 @@ import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordAttach
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordId
 import com.yehorsk.medicalplatformbackend.common.domain.type.AppointmentId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
+import com.yehorsk.medicalplatformbackend.common.i18n.LocalizedText
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.AttachmentKind
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.AttachmentStatus
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.BodyPartSelection
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordType
+import io.swagger.v3.oas.annotations.media.Schema
 import java.io.InputStream
 import java.time.Instant
 
 data class MedicalRecordCreatedResponseDto(
     val id: MedicalRecordId,
-    val message: String,
+    @field:Schema(implementation = String::class)
+    val message: LocalizedText,
     val attachments: List<AttachmentResponseDto> = emptyList()
 )
 

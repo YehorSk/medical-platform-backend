@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.appointments.controller
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.appointments.service.AppointmentService
 import com.yehorsk.medicalplatformbackend.appointments.service.dto.request.CreateAppointmentRequestDto
 import com.yehorsk.medicalplatformbackend.appointments.service.dto.request.RescheduleAppointmentRequestDto
@@ -45,7 +46,7 @@ class AppointmentController(
     ): ApiResponseWithData<AppointmentResponseDto> {
         return ApiResponseWithData(
             data = appointmentService.createAppointment(request),
-            message = "Appointment created successfully"
+            message = localized("appointment.created")
         )
     }
 
@@ -62,7 +63,7 @@ class AppointmentController(
     ): ApiResponseWithData<AppointmentResponseDto> {
         return ApiResponseWithData(
             data = appointmentService.rescheduleAppointment(appointmentId, request),
-            message = "Appointment rescheduled successfully"
+            message = localized("appointment.rescheduled")
         )
     }
 
@@ -74,7 +75,7 @@ class AppointmentController(
         val appointment = appointmentService.cancelAppointment(appointmentId)
         return ApiResponseWithData(
             data = appointment,
-            message = "Appointment cancelled successfully"
+            message = localized("appointment.cancelled")
         )
     }
 
@@ -86,7 +87,7 @@ class AppointmentController(
     ): ApiResponseWithData<AppointmentResponseDto> {
         return ApiResponseWithData(
             data = appointmentService.updateAppointmentStatus(request),
-            message = "Appointment status updated successfully"
+            message = localized("appointment.status-updated")
         )
     }
 
@@ -144,7 +145,7 @@ class AppointmentController(
     fun getUpcomingAppointments(): ApiResponseWithData<List<AppointmentResponseDto>> {
         return ApiResponseWithData(
             data = appointmentService.getUpcomingAppointments(),
-            message = "Upcoming appointments retrieved successfully"
+            message = localized("appointment.upcoming-loaded")
         )
     }
 
@@ -155,7 +156,7 @@ class AppointmentController(
     ): ApiResponseWithData<AppointmentResponseDto> {
         return ApiResponseWithData(
             data = appointmentService.getAppointmentById(appointmentId),
-            message = "Appointment retrieved successfully"
+            message = localized("appointment.loaded")
         )
     }
 }

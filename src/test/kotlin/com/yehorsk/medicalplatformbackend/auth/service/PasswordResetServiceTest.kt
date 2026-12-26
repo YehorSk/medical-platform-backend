@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.auth.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.auth.database.repository.RefreshTokenRepository
@@ -108,7 +109,7 @@ class PasswordResetServiceTest {
         attempts(known, 1)
         `when`(ops.get("reset:code:$userId")).thenReturn(encoder.encode("123456"))
 
-        assertEquals("Code verified", service.verifyCode(VerifyResetTokenRequestDto(known, "123456")).message)
+        assertEquals(localized("auth.reset-code.verified"), service.verifyCode(VerifyResetTokenRequestDto(known, "123456")).message)
     }
 
     @Test

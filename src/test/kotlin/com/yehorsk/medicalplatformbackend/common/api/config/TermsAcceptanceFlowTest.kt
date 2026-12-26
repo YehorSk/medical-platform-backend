@@ -1,5 +1,7 @@
 package com.yehorsk.medicalplatformbackend.common.api.config
 
+import com.yehorsk.medicalplatformbackend.auth.service.UserLanguageService
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.AuthController
@@ -53,6 +55,7 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc
 import tools.jackson.databind.json.JsonMapper
 import java.util.UUID
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 @SpringJUnitWebConfig(TermsAcceptanceFlowTest.Config::class)
 @TestPropertySource(
@@ -72,7 +75,7 @@ class TermsAcceptanceFlowTest {
         SecurityConfig::class, JwtAuthFilter::class, JwtService::class, CurrentUserProvider::class,
         WebMvcConfig::class, TermsAcceptanceInterceptor::class, IpRateLimitInterceptor::class,
         GlobalExceptionHandler::class, AuthExceptionHandler::class,
-        TermsService::class, UserService::class,
+        TermsService::class, UserLanguageService::class, UserService::class,
         UserController::class, AuthController::class, ConversationController::class,
     )
     class Config {
@@ -141,6 +144,32 @@ class TermsAcceptanceFlowTest {
     @Test
     fun `accepting terms requires a valid token`() {
         mvc.perform(post("/api/user/accept-terms")).andExpect(status().isUnauthorized)
+        verifyNoInteractions(audit)
+    }
+
+    private fun changeLanguage(body: String) =
+        post("/api/user/language").contentType(MediaType.APPLICATION_JSON).content(body)
+
+    @Test
+    fun `language can be changed before accepting terms and is audited once`() {
+        repeat(2) {
+            mvc.perform(changeLanguage("""{"lang":"SK"}""").signedIn())
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.data.lang").value("SK"))
+        }
+        assertEquals(UserLang.SK, user.lang)
+        verify(users, times(1)).save(user)
+        verify(audit, times(1)).record(userId, AuditLogAction.PROFILE_UPDATED, detail = "changedFields=lang")
+    }
+
+    @Test
+    fun `invalid or unauthenticated language changes are rejected`() {
+        mvc.perform(changeLanguage("{}").signedIn())
+            .andExpect(status().`is`(422))
+            .andExpect(jsonPath("$.errors[0].field").value("lang"))
+        mvc.perform(changeLanguage("""{"lang":"XX"}""").signedIn()).andExpect(status().isBadRequest)
+        mvc.perform(changeLanguage("""{"lang":"SK"}""")).andExpect(status().isUnauthorized)
+        assertEquals(UserLang.EN, user.lang)
         verifyNoInteractions(audit)
     }
 

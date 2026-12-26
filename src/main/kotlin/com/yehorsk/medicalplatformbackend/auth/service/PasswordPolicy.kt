@@ -1,5 +1,7 @@
 package com.yehorsk.medicalplatformbackend.auth.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
+import com.yehorsk.medicalplatformbackend.common.i18n.LocalizedText
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.WeakPasswordException
 import org.springframework.core.io.ClassPathResource
 import org.springframework.stereotype.Component
@@ -19,6 +21,15 @@ class PasswordPolicy internal constructor(
 
         private const val MIN_PERSONAL_PART_LENGTH = 3
         private const val COMMON_PASSWORDS_FILE = "security/common-passwords.txt"
+
+        fun messageFor(rule: Rule): LocalizedText {
+            val key = "error.auth.password.${rule.name}"
+            return when (rule) {
+                Rule.TOO_SHORT -> localized(key, MIN_LENGTH)
+                Rule.TOO_LONG -> localized(key, MAX_LENGTH)
+                else -> localized(key)
+            }
+        }
 
         private fun loadCommonPasswords(): Set<String> =
             ClassPathResource(COMMON_PASSWORDS_FILE).inputStream.bufferedReader().useLines { lines ->

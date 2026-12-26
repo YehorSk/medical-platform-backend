@@ -7,14 +7,14 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 data class RescheduleAppointmentRequestDto(
-    @field:NotNull
+    @field:NotNull(message = "{validation.required}")
     @field:JsonFormat(pattern = "yyyy-MM-dd")
     var date: LocalDate,
 
-    @field:NotNull
+    @field:NotNull(message = "{validation.required}")
     @field:JsonFormat(pattern = "HH:mm")
     var time: LocalTime,
 
-    @field:Size(max = 1000)
+    @field:Size(max = 1000, message = "{validation.note.too-long}")
     val note: String? = null
 )

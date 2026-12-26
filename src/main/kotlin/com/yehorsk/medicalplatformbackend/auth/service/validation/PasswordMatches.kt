@@ -8,7 +8,7 @@ import kotlin.reflect.KClass
 @Retention(AnnotationRetention.RUNTIME)
 @Constraint(validatedBy = [PasswordMatchesValidator::class])
 annotation class PasswordMatches(
-    val message: String = "Passwords do not match",
+    val message: String = "{validation.password.mismatch}",
     val groups: Array<KClass<*>> = [],
     val payload: Array<KClass<out Payload>> = []
 )

@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.medical_card.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.medical_card.database.entity.MedicalCardEntity
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
@@ -101,7 +102,7 @@ class MedicalCardService(
             medicalCard.dateOfBirth = try {
                 LocalDate.parse(it)
             } catch (_: Exception) {
-                throw InvalidMedicalCardDataException("Invalid dateOfBirth format. Expected yyyy-MM-dd")
+                throw InvalidMedicalCardDataException(localized("error.medical-card.invalid-date-of-birth"))
             }
         }
 

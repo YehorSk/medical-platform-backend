@@ -6,12 +6,12 @@ import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotNull
 
 data class GetAvailableWorkingDaysRequest(
-    @field:NotNull
+    @field:NotNull(message = "{validation.required}")
     val doctorId: DoctorId,
 
-    @field:NotNull
-    @field:Min(1)
-    @field:Max(12)
+    @field:NotNull(message = "{validation.required}")
+    @field:Min(1, message = "{validation.month.invalid}")
+    @field:Max(12, message = "{validation.month.invalid}")
     val month: Int
 )
 

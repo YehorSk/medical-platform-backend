@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.auth.database.entity
 
+import java.util.Locale
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.DoctorEntity
 import com.yehorsk.medicalplatformbackend.medical_card.database.entity.MedicalCardEntity
@@ -66,6 +67,7 @@ class UserEntity(
     var role: UserRole = UserRole.PATIENT,
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     var lang: UserLang = UserLang.EN,
 
     @OneToOne(
@@ -97,8 +99,24 @@ enum class UserRole {
     PATIENT, DOCTOR, ADMIN
 }
 
-enum class UserLang {
-    EN, SK, AU, RU
+enum class UserLang(val locale: Locale) {
+    EN(Locale.ENGLISH),
+    SK(Locale.of("sk")),
+    UA(Locale.of("uk")),
+    RU(Locale.of("ru"));
+
+    companion object {
+        fun fromAcceptLanguage(header: String?): UserLang? {
+            if (header.isNullOrBlank()) return null
+            val ranges = try {
+                Locale.LanguageRange.parse(header)
+            } catch (_: IllegalArgumentException) {
+                return null
+            }
+            val match = Locale.lookup(ranges, entries.map { it.locale }) ?: return null
+            return entries.first { it.locale == match }
+        }
+    }
 }
 
 fun maxSessionsFor(role: UserRole): Int = when (role) {

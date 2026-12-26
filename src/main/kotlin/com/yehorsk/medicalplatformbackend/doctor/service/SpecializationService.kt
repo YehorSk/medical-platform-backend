@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.doctor.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
@@ -41,7 +42,7 @@ class SpecializationService(
         val entity = SpecializationEntity(name = request.name)
         val saved = specializationRepository.save(entity)
         audit(AuditLogAction.CREATE, "Created specialization ${saved.id}")
-        return ApiResponseWithData(data = SpecializationResponseDto(saved.id, saved.name), message = "Specialization created successfully")
+        return ApiResponseWithData(data = SpecializationResponseDto(saved.id, saved.name), message = localized("specialization.created"))
     }
 
     @PreAuthorize("hasRole('ROLE_ADMIN')")
@@ -55,7 +56,7 @@ class SpecializationService(
         val saved = specializationRepository.save(specialization)
         audit(AuditLogAction.UPDATE, "Updated specialization $id")
 
-        return ApiResponseWithData(data = SpecializationResponseDto(saved.id, saved.name), message = "Specialization updated successfully")
+        return ApiResponseWithData(data = SpecializationResponseDto(saved.id, saved.name), message = localized("specialization.updated"))
     }
 
     @PreAuthorize("hasRole('ROLE_ADMIN')")
@@ -67,7 +68,7 @@ class SpecializationService(
         specializationRepository.delete(specialization)
         audit(AuditLogAction.DELETE, "Deleted specialization $id")
 
-        return ApiResponse(message = "Specialization deleted successfully")
+        return ApiResponse(message = localized("specialization.deleted"))
     }
 
     private fun audit(action: AuditLogAction, detail: String) =

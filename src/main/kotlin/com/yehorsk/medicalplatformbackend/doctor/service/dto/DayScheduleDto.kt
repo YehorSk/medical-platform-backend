@@ -18,9 +18,9 @@ data class DayScheduleDto(
 
     val lunchEnd: LocalTime? = null,
 
-    @field:Positive(message = "Slot duration must be positive")
+    @field:Positive(message = "{validation.slot-duration.positive}")
     val slotDurationMinutes: Int? = 30,
 
-    @field:PositiveOrZero(message = "Break between minutes cannot be negative")
+    @field:PositiveOrZero(message = "{validation.break.not-negative}")
     val breakBetweenMinutes: Int? = 0
 )

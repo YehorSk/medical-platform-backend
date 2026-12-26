@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.auth.service.dto.response
 
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.response.DoctorResponseDto
@@ -16,5 +17,6 @@ data class UserResponseDto(
     val title: String = "",
     val emergencyContactName: String = "",
     val emergencyContactPhone: String = "",
-    val termsAccepted: Boolean = false
+    val termsAccepted: Boolean = false,
+    val lang: UserLang = UserLang.EN
 )

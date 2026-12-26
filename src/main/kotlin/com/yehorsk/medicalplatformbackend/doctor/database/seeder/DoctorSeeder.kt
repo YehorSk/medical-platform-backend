@@ -25,7 +25,10 @@ class DoctorSeeder(
 ) : CommandLineRunner {
 
     override fun run(vararg args: String) {
-        if (doctorRepository.count() > 0) {
+        if (userRepository.existsByEmail(SEEDED_EMAILS.last())) {
+            return
+        }
+        if (doctorRepository.count() > 0 && !userRepository.existsByEmail(SEEDED_EMAILS.first())) {
             return
         }
 
@@ -49,12 +52,15 @@ class DoctorSeeder(
             "Jackson", "Martin"
         )
 
-        repeat(20) { index ->
-            val firstName = firstNames[index]
-            val lastName = lastNames[index]
+        SEEDED_EMAILS.forEachIndexed { index, email ->
+            if (userRepository.existsByEmail(email)) return@forEachIndexed
+
+            val round = index / firstNames.size
+            val firstName = firstNames[index % firstNames.size]
+            val lastName = lastNames[(index + round * LAST_NAME_SHIFT) % lastNames.size]
 
             val doctorUser = UserEntity(
-                email = "doctor${index + 1}@example.com",
+                email = email,
                 hashedPassword = hashedPassword,
                 firstName = firstName,
                 lastName = lastName,
@@ -91,5 +97,12 @@ class DoctorSeeder(
 
             doctorRepository.save(doctor)
         }
+    }
+
+    companion object {
+        private const val DOCTOR_COUNT = 60
+        private const val LAST_NAME_SHIFT = 7
+
+        val SEEDED_EMAILS = List(DOCTOR_COUNT) { "doctor${it + 1}@example.com" }
     }
 }

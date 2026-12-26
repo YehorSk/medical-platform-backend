@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.chat.websocket
 
+import com.yehorsk.medicalplatformbackend.common.i18n.testMessageSource
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
 import com.yehorsk.medicalplatformbackend.auth.service.TermsService
 import com.yehorsk.medicalplatformbackend.chat.service.MessageService
@@ -25,7 +26,8 @@ class ChatWebSocketTermsTest {
         messageService = mock(MessageService::class.java),
         objectMapper = JsonMapper.builder().build(),
         jwtService = jwt,
-        termsService = terms
+        termsService = terms,
+        messageSource = testMessageSource()
     )
 
     private fun connect(accepted: Boolean): WebSocketSession {

@@ -58,7 +58,8 @@ class RegistrationTermsTest {
         pushNotificationService = mock(PushNotificationService::class.java),
         authEventService = audit,
         passwordPolicy = PasswordPolicy(emptySet()),
-        termsService = TermsService(users, audit, "1.0")
+        termsService = TermsService(users, audit, "1.0"),
+        userLanguageService = UserLanguageService(users, audit)
     )
 
     private fun request(role: String, accepted: Boolean) = RegisterRequestDto(

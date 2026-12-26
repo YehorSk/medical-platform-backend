@@ -4,6 +4,7 @@ import com.yehorsk.medicalplatformbackend.common.domain.type.DoctorId
 import com.yehorsk.medicalplatformbackend.common.domain.type.SpecializationId
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.DoctorEntity
 import com.yehorsk.medicalplatformbackend.doctor.database.repository.unused.DoctorRepositoryCustom
+import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.domain.Specification
@@ -27,12 +28,14 @@ interface DoctorRepository: JpaRepository<DoctorEntity, DoctorId>, JpaSpecificat
 
     fun findAllByApprovedFalse(): List<DoctorEntity>
 
+    fun findAllBySchedulesIsEmptyAndUserEmailIn(emails: Collection<String>): List<DoctorEntity>
+
     @Query("SELECT d FROM DoctorEntity d WHERE d.approved = true AND d.specialization.id = :specializationId")
     fun findApprovedBySpecializationId(@Param("specializationId") specializationId: SpecializationId): List<DoctorEntity>
 
     override fun findAllSliced(spec: Specification<DoctorEntity>, pageable: Pageable): Slice<DoctorEntity>
 
-    @EntityGraph(attributePaths = ["user", "specialization", "workplace", "workplace.clinic", "schedules"])
-    override fun findAll(spec: Specification<DoctorEntity>): List<DoctorEntity>
+    @EntityGraph(attributePaths = ["user", "specialization", "workplace", "workplace.clinic"])
+    override fun findAll(spec: Specification<DoctorEntity>, pageable: Pageable): Page<DoctorEntity>
 
 }

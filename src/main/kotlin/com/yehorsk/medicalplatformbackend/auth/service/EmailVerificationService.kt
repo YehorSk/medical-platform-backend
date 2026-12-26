@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.auth.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
@@ -59,7 +60,8 @@ class EmailVerificationService(
                 userId = user.id!!,
                 email = user.email,
                 username = "${user.firstName} ${user.lastName}",
-                verificationToken = token
+                verificationToken = token,
+                lang = user.lang
             )
         )
     }
@@ -75,7 +77,7 @@ class EmailVerificationService(
             ?: throw InvalidCredentialsException()
 
         if(user.hasVerifiedEmail) {
-            return ApiResponse(message = "User is already verified")
+            return ApiResponse(message = localized("auth.email.already-verified"))
         }
 
         user.hasVerifiedEmail = true
@@ -83,7 +85,7 @@ class EmailVerificationService(
         redisTemplate.delete(tokenKey)
         authEventService.recordAfterCommit(user.id!!, AuditLogAction.EMAIL_VERIFIED)
 
-        return ApiResponse(message = "Email verified successfully")
+        return ApiResponse(message = localized("auth.email.verified"))
     }
 
     fun generateSecureToken(): String {

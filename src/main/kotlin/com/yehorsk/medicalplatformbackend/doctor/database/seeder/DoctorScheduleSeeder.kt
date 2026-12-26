@@ -17,11 +17,10 @@ class DoctorScheduleSeeder(
 ) : CommandLineRunner {
 
     override fun run(vararg args: String) {
-        if (doctorScheduleRepository.count() > 0) {
+        val doctors = doctorRepository.findAllBySchedulesIsEmptyAndUserEmailIn(DoctorSeeder.SEEDED_EMAILS)
+        if (doctors.isEmpty()) {
             return
         }
-
-        val doctors = doctorRepository.findAll()
 
         val workingDays = listOf(
             WeekDay.MONDAY,

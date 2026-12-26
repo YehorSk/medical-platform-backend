@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.user.service
 
+import com.yehorsk.medicalplatformbackend.auth.service.UserLanguageService
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditFailureReason
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
@@ -50,7 +51,8 @@ class UserServiceChangePasswordTest {
         passwordPolicy = PasswordPolicy(emptySet()),
         passwordResetService = resetService,
         eventPublisher = mock(EventPublisher::class.java),
-        termsService = mock(TermsService::class.java)
+        termsService = mock(TermsService::class.java),
+        userLanguageService = mock(UserLanguageService::class.java)
     )
 
     private fun change(currentPassword: String, newPassword: String) =

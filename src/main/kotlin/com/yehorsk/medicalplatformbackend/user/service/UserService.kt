@@ -1,5 +1,8 @@
 package com.yehorsk.medicalplatformbackend.user.service
 
+import com.yehorsk.medicalplatformbackend.auth.service.UserLanguageService
+import com.yehorsk.medicalplatformbackend.user.service.dto.request.UpdateLanguageRequestDto
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditFailureReason
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
@@ -40,6 +43,7 @@ class UserService(
     private val passwordResetService: PasswordResetService,
     private val eventPublisher: EventPublisher,
     private val termsService: TermsService,
+    private val userLanguageService: UserLanguageService,
 ) {
 
     private val logger = LoggerFactory.getLogger(UserService::class.java)
@@ -67,7 +71,7 @@ class UserService(
 
         return ApiResponseWithData(
             data = user.toUserResponseDto(),
-            message = "Terms accepted"
+            message = localized("user.terms-accepted")
         )
     }
 
@@ -86,6 +90,7 @@ class UserService(
             if (request.phone != null && user.phone != request.phone) add("phone")
             if (request.emergencyContactName != null && user.emergencyContactName != request.emergencyContactName) add("emergencyContactName")
             if (request.emergencyContactPhone != null && user.emergencyContactPhone != request.emergencyContactPhone) add("emergencyContactPhone")
+            if (request.lang != null && user.lang != request.lang) add("lang")
         }
 
         user.firstName = request.firstName
@@ -95,6 +100,7 @@ class UserService(
         request.phone?.let { user.phone = it }
         request.emergencyContactName?.let { user.emergencyContactName = it }
         request.emergencyContactPhone?.let { user.emergencyContactPhone = it }
+        request.lang?.let { user.lang = it }
 
         val newUser = userRepository.save(user)
 
@@ -106,7 +112,23 @@ class UserService(
 
         return ApiResponseWithData(
             data = newUser.toUserResponseDto(),
-            message = "Profile updated successfully"
+            message = localized("user.profile-updated")
+        )
+    }
+
+    /** The language of emails and push notifications; API responses follow Accept-Language. */
+    @PreAuthorize("isAuthenticated()")
+    @Transactional
+    fun updateLanguage(request: UpdateLanguageRequestDto): ApiResponseWithData<UserResponseDto> {
+        val userId = userProvider.getCurrentUserId()
+        val user = userRepository.findUserEntityById(userId)
+            ?: throw UserDoesNotExistException()
+
+        userLanguageService.change(user, request.lang!!)
+
+        return ApiResponseWithData(
+            data = user.toUserResponseDto(),
+            message = localized("user.language-updated")
         )
     }
 
@@ -139,7 +161,7 @@ class UserService(
         eventPublisher.publishAfterCommit(UserEvent.PasswordChanged(userId = userId))
 
         return ApiResponse(
-            message = "Password changed successfully"
+            message = localized("user.password-changed")
         )
     }
 

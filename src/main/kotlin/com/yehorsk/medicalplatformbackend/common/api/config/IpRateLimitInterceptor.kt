@@ -1,6 +1,5 @@
 package com.yehorsk.medicalplatformbackend.common.api.config
 
-import com.yehorsk.medicalplatformbackend.common.exceptions.types.RateLimitException
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.beans.factory.annotation.Value
@@ -24,21 +23,16 @@ class IpRateLimitInterceptor(
                 val clientIp = ipResolver.getClientIp(request)
                 val endpointKey = "${handler.beanType.simpleName}.${handler.method.name}"
 
-                return try {
-                    ipRateLimiter.withIpRateLimit(
-                        ipAddress = clientIp,
-                        endpointKey = endpointKey,
-                        resetsIn = Duration.of(
-                            annotation.duration,
-                            annotation.unit.toChronoUnit()
-                        ),
-                        maxRequestsPerIp = annotation.requests,
-                        action = { true }
-                    )
-                } catch(e: RateLimitException) {
-                    response.sendError(429)
-                    false
-                }
+                return ipRateLimiter.withIpRateLimit(
+                    ipAddress = clientIp,
+                    endpointKey = endpointKey,
+                    resetsIn = Duration.of(
+                        annotation.duration,
+                        annotation.unit.toChronoUnit()
+                    ),
+                    maxRequestsPerIp = annotation.requests,
+                    action = { true }
+                )
             }
         }
 

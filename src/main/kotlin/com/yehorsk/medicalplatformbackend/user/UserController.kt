@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.user
 
+import com.yehorsk.medicalplatformbackend.user.service.dto.request.UpdateLanguageRequestDto
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.UserResponseDto
 import com.yehorsk.medicalplatformbackend.common.api.config.AllowedWithoutTerms
 import com.yehorsk.medicalplatformbackend.common.api.config.IpRateLimit
@@ -37,6 +38,12 @@ class UserController(
     @PostMapping("/update")
     fun updateUserData(@Valid @RequestBody request: UpdateUserRequestDto): ApiResponseWithData<UserResponseDto> {
         return userService.updateUserData(request)
+    }
+
+    @PostMapping("/language")
+    @AllowedWithoutTerms
+    fun updateLanguage(@Valid @RequestBody request: UpdateLanguageRequestDto): ApiResponseWithData<UserResponseDto> {
+        return userService.updateLanguage(request)
     }
 
     @PostMapping("/change-password")

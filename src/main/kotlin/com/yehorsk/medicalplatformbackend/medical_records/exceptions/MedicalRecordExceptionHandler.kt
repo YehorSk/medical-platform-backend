@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.medical_records.exceptions
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.common.domain.domain.response.ErrorResponse
 import com.yehorsk.medicalplatformbackend.common.domain.exceptions.toResponse
 import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.AttachmentNotAvailableException
@@ -59,7 +60,7 @@ class MedicalRecordExceptionHandler {
             ErrorResponse(
                 status = HttpStatus.CONTENT_TOO_LARGE.value(),
                 errorCode = "FILE_TOO_LARGE",
-                message = "Uploaded file is too large",
+                message = localized("error.attachment.too-large"),
                 path = request.requestURI,
                 errors = emptyList()
             )

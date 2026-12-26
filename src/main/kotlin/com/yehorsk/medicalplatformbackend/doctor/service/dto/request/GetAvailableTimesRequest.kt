@@ -6,10 +6,10 @@ import jakarta.validation.constraints.NotNull
 import java.time.LocalDate
 
 data class GetAvailableTimesRequest(
-    @field:NotNull
+    @field:NotNull(message = "{validation.required}")
     val doctorId: DoctorId,
 
-    @field:NotNull
+    @field:NotNull(message = "{validation.required}")
     @field:JsonFormat(pattern = "yyyy-MM-dd")
     val date: LocalDate
 )

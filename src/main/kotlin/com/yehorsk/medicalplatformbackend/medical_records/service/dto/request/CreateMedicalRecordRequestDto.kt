@@ -8,37 +8,37 @@ import com.yehorsk.medicalplatformbackend.medical_records.database.entity.Medica
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
-import org.jetbrains.annotations.NotNull
+import jakarta.validation.constraints.NotNull
 
 data class CreateMedicalRecordRequestDto(
-    @field:NotNull
+    @field:NotNull(message = "{validation.required}")
     val appointmentId: AppointmentId,
 
-    @field:NotNull()
+    @field:NotNull(message = "{validation.required}")
     val patientId: UserId,
 
-    @field:NotBlank(message = "Title is required")
+    @field:NotBlank(message = "{validation.title.required}")
     val title: String,
 
-    @field:NotBlank(message = "Diagnosis is required")
+    @field:NotBlank(message = "{validation.diagnosis.required}")
     val diagnosis: String,
 
     val description: String = "",
 
     val recommendations: String = "",
 
-    @field:NotNull()
+    @field:NotNull(message = "{validation.required}")
     val type: MedicalRecordType,
 
-    @field:NotEmpty(message = "At least one body part must be selected")
+    @field:NotEmpty(message = "{validation.body-parts.required}")
     @field:Valid
     val bodyParts: Set<BodyPartSelectionDto> = emptySet(),
 )
 
 data class BodyPartSelectionDto(
-    @field:NotNull()
+    @field:NotNull(message = "{validation.required}")
     val bodyPart: BodyPart,
 
-    @field:NotNull()
+    @field:NotNull(message = "{validation.required}")
     val bodyRegion: BodyRegion,
 )

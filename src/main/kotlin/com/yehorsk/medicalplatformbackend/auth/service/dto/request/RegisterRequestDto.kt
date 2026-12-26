@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.auth.service.dto.request
 
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
 import com.yehorsk.medicalplatformbackend.auth.service.validation.PasswordMatches
 import com.yehorsk.medicalplatformbackend.auth.service.validation.RoleMatches
 import jakarta.validation.constraints.AssertTrue
@@ -12,23 +13,24 @@ import jakarta.validation.constraints.NotNull
 @PasswordMatches
 @RoleMatches
 data class RegisterRequestDto(
-    @field:NotBlank(message = "Email is required")
-    @field:Email
+    @field:NotBlank(message = "{validation.email.required}")
+    @field:Email(message = "{validation.email.invalid}")
     val email: String,
-    @field:NotBlank(message = "Password is required")
-    @field:Size(max = PasswordPolicy.MAX_LENGTH, message = "Password is too long")
+    @field:NotBlank(message = "{validation.password.required}")
+    @field:Size(max = PasswordPolicy.MAX_LENGTH, message = "{validation.password.too-long}")
     val password: String,
-    @field:NotBlank(message = "Password confirmation is required")
+    @field:NotBlank(message = "{validation.password.confirmation-required}")
     val passwordConfirm: String,
-    @field:NotBlank(message = "First name is required")
+    @field:NotBlank(message = "{validation.first-name.required}")
     val firstName: String,
-    @field:NotBlank(message = "Last name is required")
+    @field:NotBlank(message = "{validation.last-name.required}")
     val lastName: String,
-    @field:NotBlank(message = "Phone is required")
+    @field:NotBlank(message = "{validation.phone.required}")
     val phone: String,
-    @field:NotNull(message = "Role is required")
+    @field:NotNull(message = "{validation.role.required}")
     var role: String,
     val licenseNumber: String? = null,
-    @field:AssertTrue(message = "Terms of Use must be accepted")
-    val termsAccepted: Boolean = false
+    @field:AssertTrue(message = "{validation.terms.required}")
+    val termsAccepted: Boolean = false,
+    val lang: UserLang? = null
 )

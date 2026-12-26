@@ -18,6 +18,7 @@ fun UserEntity.toUserResponseDto(getDoctor: Boolean = false) = UserResponseDto(
     emergencyContactName = emergencyContactName ?: "",
     emergencyContactPhone = emergencyContactPhone ?: "",
     termsAccepted = termsAcceptedAt != null,
+    lang = lang,
 )
 
 fun String.toUserRole(): UserRole{

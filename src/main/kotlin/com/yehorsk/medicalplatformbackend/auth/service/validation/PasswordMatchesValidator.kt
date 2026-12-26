@@ -22,7 +22,7 @@ class PasswordMatchesValidator: ConstraintValidator<PasswordMatches, Any> {
                 true
             } else {
                 context?.disableDefaultConstraintViolation()
-                context?.buildConstraintViolationWithTemplate("Passwords do not match")
+                context?.buildConstraintViolationWithTemplate(context.defaultConstraintMessageTemplate)
                     ?.addPropertyNode("passwordConfirm")
                     ?.addConstraintViolation()
                 false

@@ -22,6 +22,7 @@ import com.yehorsk.medicalplatformbackend.doctor.database.entity.WeekDay
 import com.yehorsk.medicalplatformbackend.doctor.database.repository.DoctorRepository
 import com.yehorsk.medicalplatformbackend.doctor.database.repository.DoctorScheduleRepository
 import com.yehorsk.medicalplatformbackend.medical_card.database.repository.MedicalCardRepository
+import com.yehorsk.medicalplatformbackend.medical_records.database.repository.MedicalRecordRepository
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.repository.PatientHasDoctorRepository
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
@@ -77,7 +78,7 @@ class AppointmentAuditTest {
             )
         },
         mock(MedicalCardRepository::class.java), mock(PatientHasDoctorRepository::class.java),
-        mock(EventPublisher::class.java), audit
+        mock(EventPublisher::class.java), audit, mock(MedicalRecordRepository::class.java)
     )
 
     private fun verifyOnly(user: UserEntity, action: AuditLogAction, outcome: AuditLogOutcome, detail: String) {

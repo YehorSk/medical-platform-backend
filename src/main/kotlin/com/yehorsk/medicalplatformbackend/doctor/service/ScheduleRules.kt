@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.doctor.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.WeekDay
 import com.yehorsk.medicalplatformbackend.doctor.exceptions.types.InvalidScheduleException
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.DayScheduleDto
@@ -16,39 +17,39 @@ object ScheduleRules {
 
         workingDays.forEach { day ->
             val start = day.startTime
-                ?: throw InvalidScheduleException("Start time is required for working day ${day.weekday}")
+                ?: throw InvalidScheduleException(localized("error.schedule.start-required", dayName(day.weekday)))
             val end = day.endTime
-                ?: throw InvalidScheduleException("End time is required for working day ${day.weekday}")
+                ?: throw InvalidScheduleException(localized("error.schedule.end-required", dayName(day.weekday)))
 
             if (!start.isBefore(end)) {
-                throw InvalidScheduleException("Start time must be before end time for ${day.weekday}")
+                throw InvalidScheduleException(localized("error.schedule.start-after-end", dayName(day.weekday)))
             }
 
             if ((day.lunchStart == null) != (day.lunchEnd == null)) {
-                throw InvalidScheduleException("Both lunch start and lunch end must be set for ${day.weekday}")
+                throw InvalidScheduleException(localized("error.schedule.lunch-incomplete", dayName(day.weekday)))
             }
 
             if (day.lunchStart != null && day.lunchEnd != null) {
                 if (!day.lunchStart.isBefore(day.lunchEnd)) {
-                    throw InvalidScheduleException("Lunch start must be before lunch end for ${day.weekday}")
+                    throw InvalidScheduleException(localized("error.schedule.lunch-start-after-end", dayName(day.weekday)))
                 }
                 if (day.lunchStart.isBefore(start) || day.lunchEnd.isAfter(end)) {
-                    throw InvalidScheduleException("Lunch break must be within working hours for ${day.weekday}")
+                    throw InvalidScheduleException(localized("error.schedule.lunch-outside-hours", dayName(day.weekday)))
                 }
             }
 
             val slotDuration = day.slotDurationMinutes ?: DEFAULT_SLOT_DURATION_MINUTES
             if (slotDuration <= 0) {
-                throw InvalidScheduleException("Slot duration must be positive for ${day.weekday}")
+                throw InvalidScheduleException(localized("error.schedule.slot-duration", dayName(day.weekday)))
             }
 
             val breakBetween = day.breakBetweenMinutes ?: DEFAULT_BREAK_BETWEEN_MINUTES
             if (breakBetween < 0) {
-                throw InvalidScheduleException("Break between slots cannot be negative for ${day.weekday}")
+                throw InvalidScheduleException(localized("error.schedule.break-negative", dayName(day.weekday)))
             }
 
             if (slotsFor(day).isEmpty()) {
-                throw InvalidScheduleException("Working hours for ${day.weekday} do not fit a single slot")
+                throw InvalidScheduleException(localized("error.schedule.no-slot-fits", dayName(day.weekday)))
             }
         }
 
@@ -58,9 +59,11 @@ object ScheduleRules {
             .filter { it.value > 1 }
 
         if (duplicateWeekdays.isNotEmpty()) {
-            throw InvalidScheduleException("Duplicate schedule entries for: ${duplicateWeekdays.keys.joinToString()}")
+            throw InvalidScheduleException(localized("error.schedule.duplicate-day", dayName(duplicateWeekdays.keys.first())))
         }
     }
+
+    private fun dayName(weekday: WeekDay) = localized("weekday.${weekday.name}")
 
     fun generateSlots(
         startTime: LocalTime,

@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.patient_doctor_access.service
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
@@ -49,7 +50,6 @@ class PatientHasDoctorService(
     private val auditLogService: AuditLogService
 ) {
 
-    /** Only the patient decides who sees their data: access is given directly, there are no requests to approve. */
     @Transactional
     @PreAuthorize("hasRole('ROLE_PATIENT')")
     fun patientGiveAccessToDoctor(doctorId: UserId): PatientHasDoctorResponseDto {
@@ -57,7 +57,6 @@ class PatientHasDoctorService(
         val patientId = patient.id!!
         val medicalCard = medicalCardRepository.findMedicalCardEntityByPatientId(patientId)
             ?: throw PatientNotFoundException()
-        // Unknown, unapproved and non-doctor accounts all look the same to the caller
         val doctor = userRepository.findUserEntityById(doctorId)
             ?.takeIf { it.role == UserRole.DOCTOR && it.doctor?.approved == true }
             ?: throw DoctorNotFoundException()
@@ -84,7 +83,6 @@ class PatientHasDoctorService(
             )
         }
 
-        // Flush now: a failed write must fail before the SUCCESS audit row (written in its own transaction)
         val saved = repository.saveAndFlush(relation)
         auditLogService.record(
             patient, medicalCard, AuditLogAction.UPDATE, AuditSubject.DOCTOR_ACCESS, AuditLogOutcome.SUCCESS,
@@ -100,7 +98,6 @@ class PatientHasDoctorService(
         val patientId = patient.id!!
         val relation = repository.findById(relationId).orElseThrow { RelationDoesNotExistException() }
 
-        // Someone else's relation looks like a missing one
         if (relation.medicalCard.patient?.id != patientId) {
             auditLogService.record(
                 patient, relation.medicalCard, AuditLogAction.UPDATE, AuditSubject.DOCTOR_ACCESS, AuditLogOutcome.DENIED,
@@ -144,7 +141,7 @@ class PatientHasDoctorService(
         val pageRequest = PageRequest.of(
             page.coerceAtLeast(0),
             size.coerceIn(1, MAX_PAGE_SIZE),
-            Sort.by(request.sortDirection, "medicalCard.patient.lastName", "medicalCard.patient.firstName")
+            Sort.by(request.sortDirection, "medicalCard.patient.lastName", "medicalCard.patient.firstName", "id")
         )
         val result = repository.findAll(spec, pageRequest)
 
@@ -160,16 +157,16 @@ class PatientHasDoctorService(
 
     private fun validateFilter(request: GetMyPatientsWithFilterDto) {
         if (request.search != null && request.search.length > MAX_SEARCH_LENGTH) {
-            throw InvalidPatientFilterException("Search text must be at most $MAX_SEARCH_LENGTH characters")
+            throw InvalidPatientFilterException(localized("error.search-too-long", MAX_SEARCH_LENGTH))
         }
         if (request.genders != null && request.genders.size > Gender.entries.size) {
-            throw InvalidPatientFilterException("Too many genders")
+            throw InvalidPatientFilterException(localized("error.too-many-filter-values"))
         }
         if (request.bloodTypes != null && request.bloodTypes.size > BloodType.entries.size) {
-            throw InvalidPatientFilterException("Too many blood types")
+            throw InvalidPatientFilterException(localized("error.too-many-filter-values"))
         }
         if (request.bornFrom != null && request.bornTo != null && request.bornFrom.isAfter(request.bornTo)) {
-            throw InvalidPatientFilterException("'bornFrom' must not be after 'bornTo'")
+            throw InvalidPatientFilterException(localized("error.date-range"))
         }
     }
 

@@ -6,7 +6,7 @@ import com.yehorsk.medicalplatformbackend.medical_card.database.entity.Insurance
 import jakarta.validation.constraints.Pattern
 
 data class UpdateMedicalCardRequestDto(
-    @field:Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "dateOfBirth must be in format yyyy-MM-dd")
+    @field:Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "{validation.date-of-birth.format}")
     val dateOfBirth: String? = null,
     val bloodType: BloodType? = null,
     val gender: Gender? = null,

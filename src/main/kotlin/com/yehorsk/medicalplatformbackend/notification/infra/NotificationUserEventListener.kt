@@ -19,53 +19,55 @@ class NotificationUserEventListener(
 
     @RabbitListener(queues = [MessageQueues.NOTIFICATION_USER_EVENTS])
     fun handleUserEvent(event: UserEvent) {
-        when(event){
-            is UserEvent.Created -> {
-                mailService.sendVerificationEmail(
-                    email = event.email,
-                    username = event.username,
-                    userId = event.userId,
-                    token = event.verificationToken
-                )
+        // Never rethrow: RabbitMQ would requeue the message in a tight loop. MailService retries short failures itself.
+        // Only the error type is logged, because mail errors can contain the recipient's address.
+        try {
+            when(event){
+                is UserEvent.Created -> {
+                    mailService.sendVerificationEmail(
+                        email = event.email,
+                        username = event.username,
+                        token = event.verificationToken,
+                        lang = event.lang
+                    )
+                }
+                is UserEvent.RequestResendVerification -> {
+                    mailService.sendVerificationEmail(
+                        email = event.email,
+                        username = event.username,
+                        token = event.verificationToken,
+                        lang = event.lang
+                    )
+                }
+                is UserEvent.RequestResetPassword -> {
+                    mailService.sendPasswordResetEmail(
+                        email = event.email,
+                        username = event.username,
+                        token = event.passwordResetToken,
+                        expiresIn = Duration.ofMinutes(event.expiresInMinutes),
+                        lang = event.lang
+                    )
+                }
+                is UserEvent.PasswordChanged -> sendPasswordChangedEmail(event)
+                else -> Unit
             }
-            is UserEvent.RequestResendVerification -> {
-                mailService.sendVerificationEmail(
-                    email = event.email,
-                    username = event.username,
-                    userId = event.userId,
-                    token = event.verificationToken
-                )
-            }
-            is UserEvent.RequestResetPassword -> {
-                mailService.sendPasswordResetEmail(
-                    email = event.email,
-                    username = event.username,
-                    userId = event.userId,
-                    token = event.passwordResetToken,
-                    expiresIn = Duration.ofMinutes(event.expiresInMinutes)
-                )
-            }
-            is UserEvent.PasswordChanged -> sendPasswordChangedEmail(event)
-            else -> Unit
+        } catch (e: Exception) {
+            logger.error("Failed to handle user event {} ({}): {}", event.eventId, event.eventKey, e.javaClass.simpleName)
         }
     }
 
-    // Logged, not rethrown: rethrowing would requeue the message in a tight loop
     private fun sendPasswordChangedEmail(event: UserEvent.PasswordChanged) {
-        try {
-            val user = userRepository.findUserEntityById(event.userId)
-            if (user == null) {
-                logger.warn("Password-changed email skipped: user {} not found", event.userId)
-                return
-            }
-            mailService.sendPasswordChangedEmail(
-                email = user.email,
-                username = "${user.firstName} ${user.lastName}",
-                changedAt = event.occurredAt
-            )
-        } catch (e: Exception) {
-            logger.error("Failed to send password-changed email for user {}", event.userId, e)
+        val user = userRepository.findUserEntityById(event.userId)
+        if (user == null) {
+            logger.warn("Password-changed email skipped: user {} not found", event.userId)
+            return
         }
+        mailService.sendPasswordChangedEmail(
+            email = user.email,
+            username = "${user.firstName} ${user.lastName}",
+            changedAt = event.occurredAt,
+            lang = user.lang
+        )
     }
 
 }
