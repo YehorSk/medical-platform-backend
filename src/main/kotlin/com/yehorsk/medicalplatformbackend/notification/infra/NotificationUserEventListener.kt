@@ -66,7 +66,7 @@ class NotificationUserEventListener(
             email = user.email,
             username = "${user.firstName} ${user.lastName}",
             changedAt = event.occurredAt,
-            lang = user.lang
+            lang = event.lang ?: user.lang
         )
     }
 

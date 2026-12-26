@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.auth.service.dto.request
 
+import com.yehorsk.medicalplatformbackend.common.i18n.RequestWithLanguage
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
 import com.yehorsk.medicalplatformbackend.auth.service.validation.PasswordMatches
 import com.yehorsk.medicalplatformbackend.auth.service.validation.RoleMatches
@@ -32,5 +33,5 @@ data class RegisterRequestDto(
     val licenseNumber: String? = null,
     @field:AssertTrue(message = "{validation.terms.required}")
     val termsAccepted: Boolean = false,
-    val lang: UserLang? = null
-)
+    override val lang: UserLang? = null
+) : RequestWithLanguage

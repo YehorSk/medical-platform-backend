@@ -47,9 +47,11 @@ sealed class UserEvent(
         override val eventKey: String = UserEventConstants.USER_REQUEST_RESET_PASSWORD
     ): UserEvent(), MedConnectEvent
 
-    // IDs only; the listener loads the email address itself
+    // No personal data; the listener loads the email address itself
     data class PasswordChanged(
         val userId: UserId,
+        // The language used on the reset screen; null means the one saved in the account
+        val lang: UserLang? = null,
         override val eventKey: String = UserEventConstants.USER_PASSWORD_CHANGED
     ): UserEvent(), MedConnectEvent
 }

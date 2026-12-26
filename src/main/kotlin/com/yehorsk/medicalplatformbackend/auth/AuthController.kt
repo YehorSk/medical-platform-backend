@@ -88,7 +88,6 @@ class AuthController(
     fun forgotPassword(
         @Valid @RequestBody request: GetResetTokenRequestDto
     ): ApiResponse {
-        // Per-email back-off on top of the IP limit; applies to every email, so it reveals nothing
         emailRateLimiter.withRateLimit(
             email = request.email,
             actionKey = "password_reset"
@@ -131,7 +130,7 @@ class AuthController(
             actionKey = "resend_verification"
         ) {
             emailVerificationService
-                .resendEmailVerification(request.email)
+                .resendEmailVerification(request.email, request.lang)
         }
         return ApiResponse(localized("auth.verification.sent"))
     }

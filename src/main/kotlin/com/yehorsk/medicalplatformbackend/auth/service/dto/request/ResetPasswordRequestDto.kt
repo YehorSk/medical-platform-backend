@@ -1,5 +1,7 @@
 package com.yehorsk.medicalplatformbackend.auth.service.dto.request
 
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
+import com.yehorsk.medicalplatformbackend.common.i18n.RequestWithLanguage
 import com.yehorsk.medicalplatformbackend.auth.service.validation.PasswordMatches
 import jakarta.validation.constraints.Email
 import com.yehorsk.medicalplatformbackend.auth.service.PasswordPolicy
@@ -18,4 +20,5 @@ data class ResetPasswordRequestDto(
     val passwordConfirm: String,
     @field:NotBlank(message = "{validation.code.required}")
     val code: String,
-)
+    override val lang: UserLang? = null,
+) : RequestWithLanguage

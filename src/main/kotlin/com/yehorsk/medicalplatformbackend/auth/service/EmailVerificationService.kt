@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.auth.service
 
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
 import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
@@ -48,7 +49,7 @@ class EmailVerificationService(
     }
 
     @Transactional
-    fun resendEmailVerification(email: String) {
+    fun resendEmailVerification(email: String, lang: UserLang? = null) {
         val (token, user) = generateVerificationToken(email)
 
         if(user.hasVerifiedEmail) {
@@ -61,7 +62,8 @@ class EmailVerificationService(
                 email = user.email,
                 username = "${user.firstName} ${user.lastName}",
                 verificationToken = token,
-                lang = user.lang
+                // Not saved: anyone can call this with someone else's email
+                lang = lang ?: user.lang
             )
         )
     }

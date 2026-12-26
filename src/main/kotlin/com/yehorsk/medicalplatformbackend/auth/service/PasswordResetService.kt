@@ -41,12 +41,10 @@ class PasswordResetService(
         private const val OTP_TTL_MINUTES = 10L
         private const val MAX_ATTEMPTS = 5
 
-        // Same message whether or not the email has an account
         val RESET_REQUESTED_MESSAGE = localized("auth.reset-code.sent")
 
         private fun codeKey(userId: UserId) = "reset:code:$userId"
 
-        // Keyed by email, not user id, so unknown emails are limited the same way and can't be told apart
         private fun attemptsKey(email: String) = "reset:attempts:${normalize(email)}"
 
         private fun normalize(email: String) = email.trim().lowercase()
@@ -72,7 +70,8 @@ class PasswordResetService(
                 username = "${user.firstName} ${user.lastName}",
                 passwordResetToken = otp,
                 expiresInMinutes = OTP_TTL_MINUTES,
-                lang = user.lang
+                // Not saved: anyone can call this with someone else's email
+                lang = request.lang ?: user.lang
             )
         )
 
@@ -92,7 +91,6 @@ class PasswordResetService(
         val user = checkResetCode(request.email, request.code)
         val userId = user.id!!
 
-        // Checked only after the code, so password errors can't be used to probe accounts
         passwordPolicy.validate(request.password, user.email, user.firstName, user.lastName)
 
         user.hashedPassword = passwordEncoder.encode(request.password)!!
@@ -102,19 +100,14 @@ class PasswordResetService(
 
         clearResetState(userId, request.email)
         authEventService.record(userId, AuditLogAction.PASSWORD_RESET)
-        eventPublisher.publishAfterCommit(UserEvent.PasswordChanged(userId = userId))
+        eventPublisher.publishAfterCommit(UserEvent.PasswordChanged(userId = userId, lang = request.lang))
         return ApiResponse(message = localized("auth.password.reset"))
     }
 
-    /** Removes any outstanding reset code and attempt counter, e.g. after the password was changed. */
     fun clearResetState(userId: UserId, email: String) {
         redisTemplate.delete(listOf(codeKey(userId), attemptsKey(email)))
     }
 
-    /**
-     * Shared by verifyCode and resetPassword so both count towards MAX_ATTEMPTS.
-     * Every failure (unknown email, no code, wrong code) gives the same response; only real accounts are audited.
-     */
     private fun checkResetCode(email: String, code: String): UserEntity {
         val attemptsKey = attemptsKey(email)
         val attempts = redisTemplate.opsForValue().increment(attemptsKey) ?: 1

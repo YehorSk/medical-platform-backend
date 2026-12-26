@@ -1,5 +1,7 @@
 package com.yehorsk.medicalplatformbackend.common.i18n
 
+import kotlin.test.assertEquals
+import com.yehorsk.medicalplatformbackend.auth.AuthController
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.WeakPasswordException
 import com.yehorsk.medicalplatformbackend.auth.service.PasswordPolicy
 import com.yehorsk.medicalplatformbackend.auth.service.dto.request.ResetPasswordRequestDto
@@ -70,7 +72,7 @@ class LocalizedResponsesTest {
     private val resolver = mock(IpResolver::class.java) { "10.0.0.1" }
 
     private val mvc = MockMvcBuilders.standaloneSetup(TestController())
-        .setControllerAdvice(GlobalExceptionHandler(messages))
+        .setControllerAdvice(GlobalExceptionHandler(messages), RequestLanguageAdvice())
         .setLocaleResolver(LocaleConfig().localeResolver())
         .addInterceptors(IpRateLimitInterceptor(limiter, resolver, applyLimit = true))
         .setMessageConverters(
@@ -135,6 +137,27 @@ class LocalizedResponsesTest {
             .andExpect(jsonPath("$.errors[?(@.field=='email')].message").value("Zadajte platnú e-mailovú adresu."))
             .andExpect(jsonPath("$.errors[?(@.field=='password')].message").value("Heslo môže mať najviac 64 znakov."))
             .andExpect(jsonPath("$.errors[?(@.field=='passwordConfirm')].message").value("Heslá sa nezhodujú."))
+    }
+
+    @Test
+    fun `lang in an auth request wins over the header, for that request only`() {
+        fun send(lang: String, password: String) = mvc.perform(
+            post("/validate").contentType(MediaType.APPLICATION_JSON).header("Accept-Language", "sk")
+                .content("""{"email":"a@b.sk","password":"x","passwordConfirm":"$password","code":"1"$lang}""")
+        )
+        send(""","lang":"UA"""", "y").andExpect(jsonPath("$.errors[0].message").value("Паролі не збігаються."))
+        send("", "y").andExpect(jsonPath("$.errors[0].message").value("Heslá sa nezhodujú."))
+        send(""","lang":null""", "y").andExpect(jsonPath("$.errors[0].message").value("Heslá sa nezhodujú."))
+        mvc.perform(get("/data")).andExpect(jsonPath("$.message").value("Appointment booked."))
+    }
+
+    @Test
+    fun `every auth request body accepts lang`() {
+        val bodies = AuthController::class.java.declaredMethods.flatMap { it.parameters.toList() }
+            .filter { it.isAnnotationPresent(RequestBody::class.java) }
+            .map { it.type }
+        assertEquals(8, bodies.size)
+        assertEquals(emptyList(), bodies.filterNot { RequestWithLanguage::class.java.isAssignableFrom(it) })
     }
 
     @Test
