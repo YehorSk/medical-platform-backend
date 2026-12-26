@@ -42,19 +42,22 @@ class EmailVerificationService(
         val user = userRepository.findByEmail(email)
             ?: throw UserDoesNotExistException()
 
-        val token = generateSecureToken()
+        return Pair(createToken(user), user)
+    }
 
+    private fun createToken(user: UserEntity): String {
+        val token = generateSecureToken()
         redisTemplate.opsForValue().set("verification_token:$token", user.id.toString(), Duration.ofHours(24))
-        return Pair(token, user)
+        return token
     }
 
     @Transactional
     fun resendEmailVerification(email: String, lang: UserLang? = null) {
-        val (token, user) = generateVerificationToken(email)
+        // Unknown and already verified emails end silently, so the response can't reveal which emails exist
+        val user = userRepository.findByEmail(email) ?: return
+        if (user.hasVerifiedEmail) return
 
-        if(user.hasVerifiedEmail) {
-            return
-        }
+        val token = createToken(user)
 
         eventPublisher.publish(
             event = UserEvent.RequestResendVerification(

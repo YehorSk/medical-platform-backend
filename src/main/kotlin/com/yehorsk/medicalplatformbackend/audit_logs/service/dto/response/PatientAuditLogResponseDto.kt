@@ -17,7 +17,15 @@ data class PatientAuditLogResponseDto(
     val subject: AuditSubject?,
     val outcome: AuditLogOutcome,
     val createdAt: Instant,
-    val actor: AuditLogActorDto
+    val actor: AuditLogActorDto,
+    /** The doctor whose access was given or revoked; null for other entries */
+    val target: AuditLogTargetDto?
+)
+
+data class AuditLogTargetDto(
+    val userId: UserId,
+    val doctorId: DoctorId?,
+    val name: String
 )
 
 data class AuditLogActorDto(

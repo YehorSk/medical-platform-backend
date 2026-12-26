@@ -16,8 +16,6 @@ class InvalidAppointmentStatusException : AppException("INVALID_APPOINTMENT_STAT
 
 class InvalidAppointmentDateTimeException : AppException("INVALID_APPOINTMENT_DATE_TIME", HttpStatus.BAD_REQUEST, localized("error.appointment.not-in-future"))
 
-class UnauthorizedException : AppException("UNAUTHORIZED", HttpStatus.FORBIDDEN, localized("error.access-denied"))
-
 class InvalidAppointmentStatusTransitionException :
     AppException("INVALID_STATUS_TRANSITION", HttpStatus.BAD_REQUEST, localized("error.appointment.invalid-transition"))
 

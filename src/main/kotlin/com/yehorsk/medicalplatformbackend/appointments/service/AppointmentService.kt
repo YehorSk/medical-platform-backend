@@ -20,7 +20,6 @@ import com.yehorsk.medicalplatformbackend.appointments.exceptions.InvalidAppoint
 import com.yehorsk.medicalplatformbackend.appointments.exceptions.InvalidAppointmentStatusTransitionException
 import com.yehorsk.medicalplatformbackend.appointments.exceptions.SlotAlreadyBookedException
 import com.yehorsk.medicalplatformbackend.appointments.exceptions.SlotNotAvailableException
-import com.yehorsk.medicalplatformbackend.appointments.exceptions.UnauthorizedException
 import com.yehorsk.medicalplatformbackend.appointments.mappers.toAdminAppointmentResponseDto
 import com.yehorsk.medicalplatformbackend.appointments.mappers.toDoctorAppointmentResponseDto
 import com.yehorsk.medicalplatformbackend.appointments.mappers.toInstantAtTime
@@ -204,7 +203,7 @@ class AppointmentService(
 
         if (!isDoctor && !isPatient) {
             auditDenied(currentUser, appointment.patient.id!!, AuditLogAction.UPDATE, "cancel", appointmentId)
-            throw UnauthorizedException()
+            throw AppointmentNotFoundException()
         }
 
         try {
@@ -324,7 +323,7 @@ class AppointmentService(
 
         if (!isDoctor && !isPatient) {
             auditDenied(currentUser, appointment.patient.id!!, AuditLogAction.READ, "open", appointmentId)
-            throw UnauthorizedException()
+            throw AppointmentNotFoundException()
         }
         // Patients opening their own appointment are not audited
         if (isDoctor) audit(currentUser, appointment, AuditLogAction.READ, "Opened appointment $appointmentId")

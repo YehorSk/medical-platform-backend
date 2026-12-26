@@ -20,11 +20,6 @@ import jakarta.persistence.Table
 import org.hibernate.annotations.CreationTimestamp
 import java.time.Instant
 
-/**
- * One table for all audited activity:
- * - medical card access (medicalCardId set, accessedBy = who accessed it)
- * - account activity: login, logout, password reset (medicalCardId null, accessedBy = the account owner)
- */
 @Entity
 @Table(
     name = "audit_logs",
@@ -62,16 +57,25 @@ class AuditLogEntity(
     )
     var medicalCard: MedicalCardEntity? = null,
 
+    @Column(name = "target_user_id", updatable = false)
+    var targetUserId: UserId? = null,
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+        name = "target_user_id",
+        insertable = false,
+        updatable = false
+    )
+    var targetUser: UserEntity? = null,
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)
     var action: AuditLogAction,
 
-    /** What a patient-data entry is about; null for account activity and rows older than this column */
     @Enumerated(EnumType.STRING)
     @Column(length = 40, updatable = false)
     var subject: AuditSubject? = null,
 
-    // Default lets ddl-auto add the column to a table that already has rows
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, columnDefinition = "VARCHAR(20) NOT NULL DEFAULT 'SUCCESS'")
     var outcome: AuditLogOutcome = AuditLogOutcome.SUCCESS,
@@ -102,6 +106,9 @@ class AuditLogEntity(
 enum class AuditLogAction {
     CREATE, READ, UPDATE, DELETE,
 
+    ACCESS_GRANTED,
+    ACCESS_REVOKED,
+
     LOGIN,
     LOGOUT,
     PASSWORD_RESET_REQUESTED,
@@ -119,7 +126,6 @@ enum class AuditLogAction {
     NOTIFICATION_READ,
     NOTIFICATIONS_READ_ALL,
 
-    // PDF exports of patient data (by the patient or an approved doctor)
     EXPORT_REQUESTED,
     EXPORT_DOWNLOADED;
 
@@ -132,7 +138,6 @@ enum class AuditLogAction {
     }
 }
 
-// A new value also needs a migration that extends audit_logs_subject_check
 enum class AuditSubject {
     MEDICAL_CARD,
     MEDICAL_RECORD,

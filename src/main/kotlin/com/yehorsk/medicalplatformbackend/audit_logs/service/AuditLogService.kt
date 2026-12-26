@@ -28,9 +28,13 @@ class AuditLogService(
         action: AuditLogAction,
         subject: AuditSubject,
         outcome: AuditLogOutcome,
-        detail: String
+        detail: String,
+        targetUserId: UserId? = null
     ) {
-        save(requireNotNull(user.id), requireNotNull(medicalCard.id), action, subject, outcome, detail, clientResolver.current())
+        save(
+            requireNotNull(user.id), requireNotNull(medicalCard.id), action, subject, outcome, detail,
+            clientResolver.current(), targetUserId
+        )
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -54,12 +58,14 @@ class AuditLogService(
         subject: AuditSubject,
         outcome: AuditLogOutcome,
         detail: String,
-        client: AuditClient?
+        client: AuditClient?,
+        targetUserId: UserId? = null
     ) {
         auditLogRepository.save(
             AuditLogEntity(
                 accessedById = userId,
                 medicalCardId = medicalCardId,
+                targetUserId = targetUserId,
                 action = action,
                 subject = subject,
                 outcome = outcome,

@@ -4,19 +4,18 @@ import java.time.Instant
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
-import com.yehorsk.medicalplatformbackend.chat.database.entity.ConversationEntity
-import com.yehorsk.medicalplatformbackend.chat.database.repository.ConversationRepository
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
 import com.yehorsk.medicalplatformbackend.doctor.database.repository.DoctorRepository
 import com.yehorsk.medicalplatformbackend.medical_card.database.entity.BloodType
 import com.yehorsk.medicalplatformbackend.medical_card.database.entity.Gender
 import com.yehorsk.medicalplatformbackend.medical_card.database.entity.MedicalCardEntity
 import com.yehorsk.medicalplatformbackend.medical_card.database.repository.MedicalCardRepository
-import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.AccessStatus
-import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.PatientHasDoctorEntity
-import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.repository.PatientHasDoctorRepository
+import com.yehorsk.medicalplatformbackend.patient_doctor_access.service.PatientHasDoctorService
 import org.springframework.boot.CommandLineRunner
 import org.springframework.core.annotation.Order
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.authority.SimpleGrantedAuthority
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Component
 import java.time.LocalDate
 import kotlin.random.Random
@@ -27,8 +26,7 @@ class UserSeeder(
     private val userRepository: UserRepository,
     private val medicalCardRepository: MedicalCardRepository,
     private val doctorRepository: DoctorRepository,
-    private val patientHasDoctorRepository: PatientHasDoctorRepository,
-    private val conversationRepository: ConversationRepository,
+    private val patientHasDoctorService: PatientHasDoctorService,
     private val passwordEncoder: PasswordEncoder
 ) : CommandLineRunner {
 
@@ -72,25 +70,14 @@ class UserSeeder(
                     termsAcceptedAt = Instant.now()
                 )
             )
-            val medicalCard = medicalCardRepository.save(randomMedicalCard(patient))
+            medicalCardRepository.save(randomMedicalCard(patient))
 
             val doctorCount = Random.nextInt(MIN_DOCTORS, MAX_DOCTORS + 1).coerceAtMost(doctorUsers.size)
             val doctors = doctorUsers.shuffled().take(doctorCount)
 
-            // Same as PatientHasDoctorService.createAccessRequest: every relation has its conversation
-            conversationRepository.saveAll(
-                doctors.map { doctor -> ConversationEntity(doctor = doctor, patient = patient) }
-            )
-            patientHasDoctorRepository.saveAll(
-                doctors.map { doctor ->
-                    PatientHasDoctorEntity(
-                        medicalCard = medicalCard,
-                        doctor = doctor,
-                        status = AccessStatus.APPROVED,
-                        initiatedBy = UserRole.PATIENT
-                    )
-                }
-            )
+            runAsPatient(patient) {
+                doctors.forEach { doctor -> patientHasDoctorService.patientGiveAccessToDoctor(doctor.id!!) }
+            }
         }
 
         val admin = UserEntity(
@@ -103,6 +90,20 @@ class UserSeeder(
             termsAcceptedAt = Instant.now()
         )
         userRepository.save(admin)
+    }
+
+    // Access is given through the real service, which works for the signed-in patient only
+    private fun runAsPatient(patient: UserEntity, action: () -> Unit) {
+        val context = SecurityContextHolder.createEmptyContext()
+        context.authentication = UsernamePasswordAuthenticationToken(
+            patient.id!!, null, listOf(SimpleGrantedAuthority("ROLE_${patient.role.name}"))
+        )
+        SecurityContextHolder.setContext(context)
+        try {
+            action()
+        } finally {
+            SecurityContextHolder.clearContext()
+        }
     }
 
     private fun randomMedicalCard(patient: UserEntity): MedicalCardEntity {

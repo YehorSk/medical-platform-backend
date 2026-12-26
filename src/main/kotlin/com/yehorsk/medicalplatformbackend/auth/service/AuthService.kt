@@ -74,6 +74,7 @@ class AuthService(
             hashedPassword = passwordEncoder.encode(request.password)!!,
             firstName = request.firstName,
             lastName = request.lastName,
+            phone = request.phone,
             role = request.role.toUserRole(),
             lang = request.lang ?: UserLang.fromAcceptLanguage(acceptLanguage) ?: UserLang.EN
         )
@@ -106,7 +107,7 @@ class AuthService(
 
         val (token, _) = emailVerificationService.generateVerificationToken(user.email)
 
-        eventPublisher.publish(
+        eventPublisher.publishAfterCommit(
             event = UserEvent.Created(
                 userId = user.id!!,
                 email = user.email,
@@ -178,13 +179,19 @@ class AuthService(
         val hashed = hashToken(token)
         refreshTokenRepository.findByUserIdAndHashedToken(userId, hashed)
             ?: run {
-                // Correctly signed but not stored: already used, or the session was ended
                 authEventService.record(
                     userId, AuditLogAction.SESSION_REFRESH, AuditLogOutcome.DENIED,
                     detail = "Refresh token already used or revoked"
                 )
                 throw InvalidTokenException()
             }
+
+        if (user.role == UserRole.DOCTOR && user.doctor?.approved != true) {
+            authEventService.record(
+                userId, AuditLogAction.SESSION_REFRESH, AuditLogOutcome.DENIED, AuditFailureReason.DOCTOR_NOT_APPROVED
+            )
+            throw DoctorNotApprovedException()
+        }
 
         refreshTokenRepository.deleteByUserIdAndHashedToken(userId, hashed)
 

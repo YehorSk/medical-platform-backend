@@ -104,7 +104,6 @@ class ConversationService(
         }
     }
 
-    /** Someone else's conversation, or a doctor without access: audited, but looks like a missing one */
     private fun denyAccess(conversationId: ConversationId, userId: UserId): Nothing {
         conversationRepository.findPatientIdById(conversationId)?.let { patientId ->
             auditLogService.recordForPatient(

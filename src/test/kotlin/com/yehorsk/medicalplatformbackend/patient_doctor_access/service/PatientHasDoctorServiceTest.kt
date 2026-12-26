@@ -82,8 +82,10 @@ class PatientHasDoctorServiceTest {
     }
 
     // Exact detail texts, so names or other personal data can't slip into the audit log
-    private fun verifyAudit(outcome: AuditLogOutcome, detail: String, onCard: MedicalCardEntity = card) {
-        verify(audit).record(patient, onCard, AuditLogAction.UPDATE, AuditSubject.DOCTOR_ACCESS, outcome, detail)
+    private fun verifyAudit(
+        action: AuditLogAction, outcome: AuditLogOutcome, detail: String, onCard: MedicalCardEntity = card
+    ) {
+        verify(audit).record(patient, onCard, action, AuditSubject.DOCTOR_ACCESS, outcome, detail, doctor.id)
         verifyNoMoreInteractions(audit)
     }
 
@@ -94,7 +96,7 @@ class PatientHasDoctorServiceTest {
         assertEquals(AccessStatus.APPROVED, result.status)
         assertEquals(UserRole.PATIENT, result.initiatedBy)
         verify(conversations).saveAndFlush(any(ConversationEntity::class.java))
-        verifyAudit(AuditLogOutcome.SUCCESS, "Gave access to doctor ${doctor.id}")
+        verifyAudit(AuditLogAction.ACCESS_GRANTED, AuditLogOutcome.SUCCESS, "Gave access to doctor ${doctor.id}")
     }
 
     @Test
@@ -142,7 +144,7 @@ class PatientHasDoctorServiceTest {
         verify(events).publishEvent(
             ConversationAccessRevokedEvent(conversation.id!!, listOf(doctor.id!!, patient.id!!)) as Any
         )
-        verifyAudit(AuditLogOutcome.SUCCESS, "Revoked access of doctor ${doctor.id}")
+        verifyAudit(AuditLogAction.ACCESS_REVOKED, AuditLogOutcome.SUCCESS, "Revoked access of doctor ${doctor.id}")
     }
 
     @Test
@@ -155,7 +157,7 @@ class PatientHasDoctorServiceTest {
         assertEquals(AccessStatus.APPROVED, relation.status)
         verifyNoInteractions(events)
         verifyAudit(
-            AuditLogOutcome.DENIED, "Attempted to revoke access ${relation.id} of another patient", otherCard
+            AuditLogAction.ACCESS_REVOKED, AuditLogOutcome.DENIED, "Attempted to revoke access ${relation.id} of another patient", otherCard
         )
     }
 

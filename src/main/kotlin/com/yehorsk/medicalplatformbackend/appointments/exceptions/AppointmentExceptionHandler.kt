@@ -20,10 +20,6 @@ class AppointmentExceptionHandler {
     fun onInvalidAppointmentDateTime(e: InvalidAppointmentDateTimeException, request: HttpServletRequest) =
         e.toResponse(request)
 
-    @ExceptionHandler(UnauthorizedException::class)
-    fun onUnauthorized(e: UnauthorizedException, request: HttpServletRequest) =
-        e.toResponse(request)
-
     @ExceptionHandler(InvalidAppointmentStatusTransitionException::class)
     fun onInvalidStatusTransition(e: InvalidAppointmentStatusTransitionException, request: HttpServletRequest) =
         e.toResponse(request)

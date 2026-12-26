@@ -5,7 +5,6 @@ import com.yehorsk.medicalplatformbackend.appointments.database.model.Appointmen
 import com.yehorsk.medicalplatformbackend.appointments.database.model.AppointmentStatus
 import com.yehorsk.medicalplatformbackend.appointments.database.repository.AppointmentRepository
 import com.yehorsk.medicalplatformbackend.appointments.exceptions.AppointmentNotFoundException
-import com.yehorsk.medicalplatformbackend.appointments.exceptions.UnauthorizedException
 import com.yehorsk.medicalplatformbackend.appointments.service.AppointmentService
 import com.yehorsk.medicalplatformbackend.appointments.service.dto.request.CreateAppointmentRequestDto
 import com.yehorsk.medicalplatformbackend.appointments.service.dto.request.RescheduleAppointmentRequestDto
@@ -122,10 +121,10 @@ class AppointmentAuditTest {
     }
 
     @Test
-    fun `every refused attempt is audited and changes nothing`() {
+    fun `every refused attempt looks like a missing appointment, is audited and changes nothing`() {
         val service = service(stranger)
-        assertFailsWith<UnauthorizedException> { service.getAppointmentById(id) }
-        assertFailsWith<UnauthorizedException> { service.cancelAppointment(id) }
+        assertFailsWith<AppointmentNotFoundException> { service.getAppointmentById(id) }
+        assertFailsWith<AppointmentNotFoundException> { service.cancelAppointment(id) }
         assertFailsWith<AppointmentNotFoundException> {
             service.rescheduleAppointment(id, RescheduleAppointmentRequestDto(date = date, time = LocalTime.of(9, 0)))
         }

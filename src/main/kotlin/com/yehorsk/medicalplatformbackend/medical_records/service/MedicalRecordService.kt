@@ -138,7 +138,6 @@ class MedicalRecordService(
         )
     }
 
-    // The appointment is another doctor's, or belongs to a different patient than the request names
     private fun auditCreateDenied(doctor: UserEntity, request: CreateMedicalRecordRequestDto) =
         auditLogService.recordForPatient(
             doctor.id!!, request.patientId, AuditLogAction.CREATE, AuditSubject.MEDICAL_RECORD, AuditLogOutcome.DENIED,

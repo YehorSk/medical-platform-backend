@@ -85,8 +85,8 @@ class PatientHasDoctorService(
 
         val saved = repository.saveAndFlush(relation)
         auditLogService.record(
-            patient, medicalCard, AuditLogAction.UPDATE, AuditSubject.DOCTOR_ACCESS, AuditLogOutcome.SUCCESS,
-            "Gave access to doctor $doctorId"
+            patient, medicalCard, AuditLogAction.ACCESS_GRANTED, AuditSubject.DOCTOR_ACCESS, AuditLogOutcome.SUCCESS,
+            "Gave access to doctor $doctorId", targetUserId = doctorId
         )
         return saved.toPatientHasDoctorResponseDto()
     }
@@ -100,8 +100,8 @@ class PatientHasDoctorService(
 
         if (relation.medicalCard.patient?.id != patientId) {
             auditLogService.record(
-                patient, relation.medicalCard, AuditLogAction.UPDATE, AuditSubject.DOCTOR_ACCESS, AuditLogOutcome.DENIED,
-                "Attempted to revoke access $relationId of another patient"
+                patient, relation.medicalCard, AuditLogAction.ACCESS_REVOKED, AuditSubject.DOCTOR_ACCESS, AuditLogOutcome.DENIED,
+                "Attempted to revoke access $relationId of another patient", targetUserId = relation.doctor.id
             )
             throw RelationDoesNotExistException()
         }
@@ -111,8 +111,8 @@ class PatientHasDoctorService(
         val saved = repository.saveAndFlush(relation)
         val doctorId = saved.doctor.id!!
         auditLogService.record(
-            patient, saved.medicalCard, AuditLogAction.UPDATE, AuditSubject.DOCTOR_ACCESS, AuditLogOutcome.SUCCESS,
-            "Revoked access of doctor $doctorId"
+            patient, saved.medicalCard, AuditLogAction.ACCESS_REVOKED, AuditSubject.DOCTOR_ACCESS, AuditLogOutcome.SUCCESS,
+            "Revoked access of doctor $doctorId", targetUserId = doctorId
         )
 
         conversationRepository.findByDoctorIdAndPatientId(doctorId, patientId)?.let { conversation ->
