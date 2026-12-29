@@ -7,7 +7,7 @@ import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditFailure
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
-import com.yehorsk.medicalplatformbackend.auth.database.repository.RefreshTokenRepository
+import com.yehorsk.medicalplatformbackend.auth.database.entity.SessionEndReason
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.InvalidResetCodeException
@@ -18,7 +18,6 @@ import com.yehorsk.medicalplatformbackend.auth.service.dto.request.VerifyResetTo
 import com.yehorsk.medicalplatformbackend.common.domain.events.user.UserEvent
 import com.yehorsk.medicalplatformbackend.common.infra.EventPublisher
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponse
-import com.yehorsk.medicalplatformbackend.notification.service.PushNotificationService
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -30,9 +29,8 @@ class PasswordResetService(
     private val passwordEncoder: PasswordEncoder,
     private val redisTemplate: StringRedisTemplate,
     private val userRepository: UserRepository,
-    private val refreshTokenRepository: RefreshTokenRepository,
+    private val sessionService: SessionService,
     private val eventPublisher: EventPublisher,
-    private val pushNotificationService: PushNotificationService,
     private val authEventService: AuthEventService,
     private val passwordPolicy: PasswordPolicy
     ) {
@@ -95,8 +93,7 @@ class PasswordResetService(
 
         user.hashedPassword = passwordEncoder.encode(request.password)!!
         userRepository.save(user)
-        refreshTokenRepository.deleteByUserId(userId)
-        pushNotificationService.unregisterAllDevices(userId)
+        sessionService.endAll(userId, SessionEndReason.PASSWORD_CHANGED)
 
         clearResetState(userId, request.email)
         authEventService.record(userId, AuditLogAction.PASSWORD_RESET)

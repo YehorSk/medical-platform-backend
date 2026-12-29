@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.auth.service
 
+import com.yehorsk.medicalplatformbackend.auth.database.entity.SessionEndReason
 import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditFailureReason
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
@@ -7,7 +8,6 @@ import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutc
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.callsTo
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
-import com.yehorsk.medicalplatformbackend.auth.database.repository.RefreshTokenRepository
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.InvalidResetCodeException
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.TooManyAttemptsException
@@ -18,7 +18,6 @@ import com.yehorsk.medicalplatformbackend.auth.service.dto.request.VerifyResetTo
 import com.yehorsk.medicalplatformbackend.common.domain.events.user.UserEvent
 import com.yehorsk.medicalplatformbackend.common.infra.EventPublisher
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
-import com.yehorsk.medicalplatformbackend.notification.service.PushNotificationService
 import jakarta.validation.Validation
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
@@ -50,17 +49,15 @@ class PasswordResetServiceTest {
     private val redis = mock(StringRedisTemplate::class.java).also { `when`(it.opsForValue()).thenReturn(ops) }
     private val users = mock(UserRepository::class.java).also { `when`(it.findByEmail(known)).thenReturn(user) }
     private val events = mock(EventPublisher::class.java)
-    private val refreshTokens = mock(RefreshTokenRepository::class.java)
-    private val push = mock(PushNotificationService::class.java)
+    private val sessions = mock(SessionService::class.java)
     private val audit = mock(AuthEventService::class.java)
 
     private val service = PasswordResetService(
         passwordEncoder = encoder,
         redisTemplate = redis,
         userRepository = users,
-        refreshTokenRepository = refreshTokens,
+        sessionService = sessions,
         eventPublisher = events,
-        pushNotificationService = push,
         authEventService = audit,
         passwordPolicy = PasswordPolicy(emptySet())
     )
@@ -147,7 +144,7 @@ class PasswordResetServiceTest {
     private fun assertPasswordUnchanged() {
         assertEquals("x", user.hashedPassword)
         verify(users, never()).save(user)
-        verifyNoInteractions(refreshTokens, push, events)
+        verifyNoInteractions(sessions, events)
     }
 
     @Test
@@ -172,8 +169,7 @@ class PasswordResetServiceTest {
 
         assertTrue(encoder.matches(newPassword, user.hashedPassword))
         verify(users).save(user)
-        verify(refreshTokens).deleteByUserId(userId)
-        verify(push).unregisterAllDevices(userId)
+        verify(sessions).endAll(userId, SessionEndReason.PASSWORD_CHANGED)
         verify(redis).delete(listOf("reset:code:$userId", "reset:attempts:$known"))
         verify(audit).record(userId, AuditLogAction.PASSWORD_RESET)
         val event = callsTo(events, "publishAfterCommit").single().single() as UserEvent.PasswordChanged

@@ -7,7 +7,8 @@ import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditFailure
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
-import com.yehorsk.medicalplatformbackend.auth.database.repository.RefreshTokenRepository
+import com.yehorsk.medicalplatformbackend.auth.database.entity.SessionEndReason
+import com.yehorsk.medicalplatformbackend.auth.service.SessionService
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.WeakPasswordException
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.WrongCurrentPasswordException
@@ -23,7 +24,6 @@ import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponse
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
-import com.yehorsk.medicalplatformbackend.notification.service.PushNotificationService
 import com.yehorsk.medicalplatformbackend.user.service.dto.request.ChangePasswordRequestDto
 import com.yehorsk.medicalplatformbackend.user.service.dto.request.UpdateUserRequestDto
 import jakarta.transaction.Transactional
@@ -36,8 +36,7 @@ class UserService(
     private val userProvider: CurrentUserProvider,
     private val userRepository: UserRepository,
     private val passwordEncoder: PasswordEncoder,
-    private val refreshTokenRepository: RefreshTokenRepository,
-    private val pushNotificationService: PushNotificationService,
+    private val sessionService: SessionService,
     private val authEventService: AuthEventService,
     private val passwordPolicy: PasswordPolicy,
     private val passwordResetService: PasswordResetService,
@@ -63,7 +62,6 @@ class UserService(
         val user = userRepository.findUserEntityById(userId)
             ?: throw UserDoesNotExistException()
 
-        // Idempotent: a repeated call keeps the first timestamp and writes no second audit entry
         if (termsService.markAccepted(user)) {
             userRepository.save(user)
             termsService.recordAcceptedAfterCommit(userId)
@@ -153,8 +151,7 @@ class UserService(
 
         user.hashedPassword = passwordEncoder.encode(request.password)!!
         userRepository.save(user)
-        refreshTokenRepository.deleteByUserId(userId)
-        pushNotificationService.unregisterAllDevices(userId)
+        sessionService.endAll(userId, SessionEndReason.PASSWORD_CHANGED)
         // An outstanding reset code must not outlive the password it was issued for
         passwordResetService.clearResetState(userId, user.email)
         authEventService.record(userId, AuditLogAction.PASSWORD_CHANGED)

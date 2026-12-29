@@ -61,8 +61,9 @@ class EmailListenersTest {
             UserEvent.RequestResendVerification(id, address, "Jane Doe", "token"),
             UserEvent.RequestResetPassword(id, address, "Jane Doe", "123456", 10),
             UserEvent.PasswordChanged(id),
+            UserEvent.SignedInOnNewDevice(id),
         ).forEach(listener::handleUserEvent)
-        assertLoggedSafely(4)
+        assertLoggedSafely(5)
     }
 
     @Test

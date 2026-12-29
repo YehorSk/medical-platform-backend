@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.notification.infra.database
 
+import com.yehorsk.medicalplatformbackend.common.domain.type.SessionId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.notification.infra.database.model.DeviceTokenEntity
 import org.springframework.data.jpa.repository.JpaRepository
@@ -23,17 +24,18 @@ interface DeviceTokenRepository: JpaRepository<DeviceTokenEntity, Long> {
     fun deleteByTokenAndUserId(token: String, userId: UserId)
 
     @Transactional
-    fun deleteByUserId(userId: UserId)
+    fun deleteBySessionId(sessionId: SessionId)
 
     @Modifying
     @Query("""
         DELETE FROM DeviceTokenEntity d
         WHERE NOT EXISTS (
-            SELECT 1 FROM RefreshTokenEntity r
-            WHERE r.userId = d.userId
-            AND r.expiresAt > :now
+            SELECT 1 FROM UserSessionEntity s
+            WHERE s.id = d.sessionId
+            AND s.endedAt IS NULL
+            AND s.expiresAt > :now
         )
     """)
-    fun deleteForUsersWithoutActiveSession(@Param("now") now: Instant): Int
+    fun deleteWithoutActiveSession(@Param("now") now: Instant): Int
 
 }

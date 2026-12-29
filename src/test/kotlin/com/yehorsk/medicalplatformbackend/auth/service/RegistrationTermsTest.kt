@@ -3,7 +3,6 @@ package com.yehorsk.medicalplatformbackend.auth.service
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
-import com.yehorsk.medicalplatformbackend.auth.database.repository.RefreshTokenRepository
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.auth.service.dto.request.RegisterRequestDto
 import com.yehorsk.medicalplatformbackend.common.infra.EventPublisher
@@ -12,7 +11,6 @@ import com.yehorsk.medicalplatformbackend.common.util.JwtService
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
 import com.yehorsk.medicalplatformbackend.doctor.database.repository.DoctorRepository
 import com.yehorsk.medicalplatformbackend.medical_card.database.repository.MedicalCardRepository
-import com.yehorsk.medicalplatformbackend.notification.service.PushNotificationService
 import jakarta.validation.Validation
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
@@ -51,11 +49,10 @@ class RegistrationTermsTest {
         doctorRepository = mock(DoctorRepository::class.java),
         medicalCardRepository = mock(MedicalCardRepository::class.java),
         passwordEncoder = PasswordEncoder(),
-        refreshTokenRepository = mock(RefreshTokenRepository::class.java),
+        sessionService = mock(SessionService::class.java),
         userProvider = mock(CurrentUserProvider::class.java),
         emailVerificationService = verification,
         eventPublisher = mock(EventPublisher::class.java),
-        pushNotificationService = mock(PushNotificationService::class.java),
         authEventService = audit,
         passwordPolicy = PasswordPolicy(emptySet()),
         termsService = TermsService(users, audit, "1.0"),

@@ -1,5 +1,8 @@
 package com.yehorsk.medicalplatformbackend.audit_logs
 
+import org.mockito.Mockito.verifyNoInteractions
+import com.yehorsk.medicalplatformbackend.auth.database.entity.SessionEndReason
+import com.yehorsk.medicalplatformbackend.auth.service.SessionService
 import com.yehorsk.medicalplatformbackend.auth.service.UserLanguageService
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
@@ -10,7 +13,6 @@ import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditClientResolver
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuditLogService
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
-import com.yehorsk.medicalplatformbackend.auth.database.repository.RefreshTokenRepository
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.InvalidTokenException
 import com.yehorsk.medicalplatformbackend.auth.service.AuthService
@@ -60,39 +62,19 @@ class AccountAuditTest {
     fun clearRequest() = RequestContextHolder.resetRequestAttributes()
 
     @Test
-    fun `reused or revoked refresh token is audited without the token`() {
-        val jwt = mock(JwtService::class.java).also {
-            `when`(it.validateRefreshToken("secret-token")).thenReturn(true)
-            `when`(it.getUserIdFromToken("secret-token")).thenReturn(patient.id!!)
-        }
-        val users = mock(UserRepository::class.java).also {
-            `when`(it.findById(patient.id!!)).thenReturn(Optional.of(patient))
-        }
-        val service = AuthService(
-            jwt, users, mock(DoctorRepository::class.java), mock(MedicalCardRepository::class.java), PasswordEncoder(),
-            mock(RefreshTokenRepository::class.java), loggedInAs(patient), mock(EmailVerificationService::class.java),
-            mock(EventPublisher::class.java), mock(PushNotificationService::class.java), audit,
-            PasswordPolicy(emptySet()), mock(TermsService::class.java), mock(UserLanguageService::class.java)
-        )
-
-        assertFailsWith<InvalidTokenException> { service.refresh("secret-token") }
-
-        verify(audit).record(
-            patient.id!!, AuditLogAction.SESSION_REFRESH, AuditLogOutcome.DENIED, null, "Refresh token already used or revoked"
-        )
-    }
-
-    @Test
-    fun `approving a doctor and withdrawing approval are audited`() {
-        val doctor = DoctorEntity(id = UUID.randomUUID(), licenseNumber = "L1")
+    fun `approving a doctor and withdrawing approval are audited, and withdrawing ends the sessions`() {
+        val doctor = DoctorEntity(id = UUID.randomUUID(), licenseNumber = "L1", user = patient)
+        val sessions = mock(SessionService::class.java)
         val service = DoctorService(
             mock(DoctorRepository::class.java).also { `when`(it.findDoctorEntityById(doctor.id!!)).thenReturn(doctor) },
             mock(SpecializationRepository::class.java), mock(PatientHasDoctorRepository::class.java),
-            loggedInAs(admin), mock(ConversationRepository::class.java), audit
+            loggedInAs(admin), mock(ConversationRepository::class.java), audit, sessions
         )
 
         service.changeDoctorApprovalStatus(ChangeDoctorApprovalStatusDto(doctor.id!!, true))
+        verifyNoInteractions(sessions)
         service.changeDoctorApprovalStatus(ChangeDoctorApprovalStatusDto(doctor.id!!, false))
+        verify(sessions).endAll(patient.id!!, SessionEndReason.APPROVAL_WITHDRAWN)
 
         verify(audit).recordAfterCommit(admin.id!!, AuditLogAction.UPDATE, "Approved doctor ${doctor.id}")
         verify(audit).recordAfterCommit(admin.id!!, AuditLogAction.UPDATE, "Withdrew approval of doctor ${doctor.id}")

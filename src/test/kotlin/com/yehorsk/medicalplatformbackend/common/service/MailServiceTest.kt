@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.common.service
 
+import org.mockito.Mockito.clearInvocations
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
 import com.yehorsk.medicalplatformbackend.common.i18n.testMessageSource
 import jakarta.mail.internet.MimeMessage
@@ -85,6 +86,15 @@ class MailServiceTest {
     fun `password changed email shows the time`() {
         service.sendPasswordChangedEmail("jane@example.com", "Jane Doe", Instant.parse("2026-12-25T10:15:00Z"), UserLang.EN)
         assertContains(sent().second, "was changed on 2026-12-25 10:15 UTC.")
+    }
+
+    @Test
+    fun `new sign-in email shows the time in every language`() {
+        UserLang.entries.forEach {
+            clearInvocations(sender)
+            service.sendNewSignInEmail("jane@example.com", "Jane Doe", Instant.parse("2026-12-26T10:15:00Z"), it)
+            assertContains(sent().second, "2026-12-26 10:15 UTC")
+        }
     }
 
     @Test

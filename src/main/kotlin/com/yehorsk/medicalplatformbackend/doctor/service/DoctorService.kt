@@ -2,6 +2,8 @@ package com.yehorsk.medicalplatformbackend.doctor.service
 
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
+import com.yehorsk.medicalplatformbackend.auth.database.entity.SessionEndReason
+import com.yehorsk.medicalplatformbackend.auth.service.SessionService
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
 import com.yehorsk.medicalplatformbackend.chat.database.repository.ConversationRepository
 import com.yehorsk.medicalplatformbackend.common.domain.type.DoctorId
@@ -34,7 +36,8 @@ class DoctorService(
     private val patientHasDoctorRepository: PatientHasDoctorRepository,
     private val currentUserProvider: CurrentUserProvider,
     private val conversationRepository: ConversationRepository,
-    private val authEventService: AuthEventService
+    private val authEventService: AuthEventService,
+    private val sessionService: SessionService
 ) {
 
     @Transactional
@@ -110,6 +113,9 @@ class DoctorService(
         val user = currentUserProvider.getCurrentUserEntity()
 
         doctor.changeApprovalStatus(user, request.status)
+        if (!request.status) {
+            doctor.user?.let { sessionService.endAll(it.id!!, SessionEndReason.APPROVAL_WITHDRAWN) }
+        }
         authEventService.recordAfterCommit(
             user.id!!, AuditLogAction.UPDATE,
             if (request.status) "Approved doctor ${doctor.id}" else "Withdrew approval of doctor ${doctor.id}"

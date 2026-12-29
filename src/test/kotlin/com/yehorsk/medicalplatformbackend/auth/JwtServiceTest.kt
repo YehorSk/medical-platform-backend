@@ -17,12 +17,14 @@ class JwtServiceTest {
 
     private val jwt = JwtService(TEST_JWT_SECRET, 15)
     private val userId = UUID.randomUUID()
+    private val sessionId = UUID.randomUUID()
 
     private fun assertRejected(token: String) {
         assertFalse(jwt.validateAccessToken(token))
         assertFalse(jwt.validateRefreshToken(token))
         assertFailsWith<InvalidTokenException> { jwt.getUserIdFromToken(token) }
         assertFailsWith<InvalidTokenException> { jwt.getUserRoleFromToken(token) }
+        assertFailsWith<InvalidTokenException> { jwt.getSessionIdFromToken(token) }
         assertFailsWith<InvalidTokenException> { jwt.getExpirationFromToken(token) }
     }
 
@@ -33,10 +35,12 @@ class JwtServiceTest {
 
     @Test
     fun `tokens carry the user, role and expiry`() {
-        val access = jwt.generateAccessToken(userId, UserRole.DOCTOR)
-        val refresh = jwt.generateRefreshToken(userId, UserRole.PATIENT)
+        val access = jwt.generateAccessToken(userId, UserRole.DOCTOR, sessionId)
+        val refresh = jwt.generateRefreshToken(userId, UserRole.PATIENT, sessionId)
 
         assertEquals(userId, jwt.getUserIdFromToken(access))
+        assertEquals(sessionId, jwt.getSessionIdFromToken(access))
+        assertEquals(sessionId, jwt.getSessionIdFromToken(refresh))
         assertEquals(UserRole.DOCTOR, jwt.getUserRoleFromToken(access))
         assertEquals(UserRole.PATIENT, jwt.getUserRoleFromToken(refresh))
         assertExpiresIn(Duration.ofMinutes(15), access)
@@ -45,8 +49,8 @@ class JwtServiceTest {
 
     @Test
     fun `access and refresh tokens are not interchangeable`() {
-        val access = jwt.generateAccessToken(userId, UserRole.PATIENT)
-        val refresh = jwt.generateRefreshToken(userId, UserRole.PATIENT)
+        val access = jwt.generateAccessToken(userId, UserRole.PATIENT, sessionId)
+        val refresh = jwt.generateRefreshToken(userId, UserRole.PATIENT, sessionId)
 
         assertTrue(jwt.validateAccessToken(access))
         assertFalse(jwt.validateRefreshToken(access))
@@ -55,8 +59,19 @@ class JwtServiceTest {
     }
 
     @Test
+    fun `tokens made in the same second differ`() {
+        assertEquals(20, List(20) { jwt.generateRefreshToken(userId, UserRole.PATIENT, sessionId) }.toSet().size)
+    }
+
+    @Test
+    fun `tokens from before sessions existed are refused`() {
+        assertFalse(jwt.validateAccessToken(signedToken(userId, "access", sessionId = null)))
+        assertFalse(jwt.validateRefreshToken(signedToken(userId, "refresh", sessionId = null)))
+    }
+
+    @Test
     fun `Bearer prefix is accepted`() {
-        val token = "Bearer ${jwt.generateAccessToken(userId, UserRole.PATIENT)}"
+        val token = "Bearer ${jwt.generateAccessToken(userId, UserRole.PATIENT, sessionId)}"
         assertTrue(jwt.validateAccessToken(token))
         assertEquals(userId, jwt.getUserIdFromToken(token))
     }
@@ -71,7 +86,7 @@ class JwtServiceTest {
 
     @Test
     fun `changed role is rejected`() {
-        val (header, payload, signature) = jwt.generateAccessToken(userId, UserRole.PATIENT).split(".")
+        val (header, payload, signature) = jwt.generateAccessToken(userId, UserRole.PATIENT, sessionId).split(".")
         val changed = String(Base64.getUrlDecoder().decode(payload)).replace("PATIENT", "ADMIN")
         assertTrue("ADMIN" in changed)
         assertRejected("$header.${encode(changed)}.$signature")

@@ -7,11 +7,9 @@ import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.TEST_JWT_SECRET
 import com.yehorsk.medicalplatformbackend.auth.TEST_PASSWORD
 import com.yehorsk.medicalplatformbackend.auth.callsTo
-import com.yehorsk.medicalplatformbackend.auth.database.entity.RefreshTokenEntity
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
-import com.yehorsk.medicalplatformbackend.auth.database.repository.RefreshTokenRepository
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.EmailNotVerifiedException
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.InvalidCredentialsException
@@ -22,7 +20,6 @@ import com.yehorsk.medicalplatformbackend.auth.exceptions.types.UserNotAuthentic
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.WeakPasswordException
 import com.yehorsk.medicalplatformbackend.auth.service.dto.request.LoginRequestDto
 import com.yehorsk.medicalplatformbackend.auth.service.dto.request.RegisterRequestDto
-import com.yehorsk.medicalplatformbackend.auth.sha256
 import com.yehorsk.medicalplatformbackend.auth.signedToken
 import com.yehorsk.medicalplatformbackend.auth.testUser
 import com.yehorsk.medicalplatformbackend.common.domain.events.user.UserEvent
@@ -35,13 +32,11 @@ import com.yehorsk.medicalplatformbackend.doctor.exceptions.types.DoctorAlreadyE
 import com.yehorsk.medicalplatformbackend.doctor.exceptions.types.DoctorNotApprovedException
 import com.yehorsk.medicalplatformbackend.medical_card.database.entity.MedicalCardEntity
 import com.yehorsk.medicalplatformbackend.medical_card.database.repository.MedicalCardRepository
-import com.yehorsk.medicalplatformbackend.notification.service.PushNotificationService
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
-import java.time.Duration
 import java.time.Instant
 import java.util.Optional
 import java.util.UUID
@@ -61,8 +56,7 @@ class AuthServiceTest {
     private val jwt = JwtService(TEST_JWT_SECRET, 15)
     private val audit = mock(AuthEventService::class.java)
     private val events = mock(EventPublisher::class.java)
-    private val push = mock(PushNotificationService::class.java)
-    private val refreshTokens = mock(RefreshTokenRepository::class.java)
+    private val sessions = mock(SessionService::class.java)
     private val doctors = mock(DoctorRepository::class.java)
     private val cards = mock(MedicalCardRepository::class.java)
     private val currentUser = mock(CurrentUserProvider::class.java)
@@ -79,11 +73,10 @@ class AuthServiceTest {
         doctorRepository = doctors,
         medicalCardRepository = cards,
         passwordEncoder = encoder,
-        refreshTokenRepository = refreshTokens,
+        sessionService = sessions,
         userProvider = currentUser,
         emailVerificationService = verification,
         eventPublisher = events,
-        pushNotificationService = push,
         authEventService = audit,
         passwordPolicy = PasswordPolicy(emptySet()),
         termsService = TermsService(users, audit, "1.0"),
@@ -195,27 +188,15 @@ class AuthServiceTest {
         service.login(LoginRequestDto(email, password))
 
     @Test
-    fun `login returns working tokens and stores only the refresh token's hash`() {
-        val user = existing(testUser())
-        val before = Instant.now()
-        val data = login().data
+    fun `login starts a session for the device and is audited`() {
+        val user = existing(testUser(UserRole.DOCTOR))
+        val device = UUID.randomUUID()
+        `when`(sessions.start(user, device, "Pixel 8")).thenReturn(SessionTokens("a", "r"))
 
-        assertTrue(jwt.validateAccessToken(data.accessToken))
-        assertTrue(jwt.validateRefreshToken(data.refreshToken))
-        assertEquals(user.id, jwt.getUserIdFromToken(data.accessToken))
+        val data = service.login(LoginRequestDto(user.email, TEST_PASSWORD, deviceId = device, deviceName = "Pixel 8")).data
+        assertEquals("a" to "r", data.accessToken to data.refreshToken)
         assertEquals(user.id, data.user.id)
-
-        val stored = callsTo(refreshTokens, "save").single().single() as RefreshTokenEntity
-        assertEquals(user.id, stored.userId)
-        assertEquals(sha256(data.refreshToken), stored.hashedToken)
-        assertTrue(stored.expiresAt >= before + Duration.ofDays(30))
         verify(audit).record(user.id!!, AuditLogAction.LOGIN)
-    }
-
-    @Test
-    fun `approved doctor can sign in`() {
-        existing(testUser(UserRole.DOCTOR))
-        assertEquals(UserRole.DOCTOR, jwt.getUserRoleFromToken(login().data.accessToken))
     }
 
     @Test
@@ -229,7 +210,7 @@ class AuthServiceTest {
         verify(audit).record(
             user.id!!, AuditLogAction.LOGIN, AuditLogOutcome.FAILED, AuditFailureReason.WRONG_PASSWORD
         )
-        verifyNoInteractions(refreshTokens)
+        verifyNoInteractions(sessions)
     }
 
     @Test
@@ -241,7 +222,7 @@ class AuthServiceTest {
         verify(audit).record(
             user.id!!, AuditLogAction.LOGIN, AuditLogOutcome.DENIED, AuditFailureReason.EMAIL_NOT_VERIFIED
         )
-        verifyNoInteractions(refreshTokens)
+        verifyNoInteractions(sessions)
     }
 
     @Test
@@ -252,60 +233,48 @@ class AuthServiceTest {
         verify(audit).record(
             user.id!!, AuditLogAction.LOGIN, AuditLogOutcome.DENIED, AuditFailureReason.DOCTOR_NOT_APPROVED
         )
-        verifyNoInteractions(refreshTokens)
+        verifyNoInteractions(sessions)
     }
 
     // --- refresh ---
 
-    private fun storedRefreshToken(user: UserEntity): String {
-        val token = signedToken(user.id!!, "refresh")
-        `when`(refreshTokens.findByUserIdAndHashedToken(user.id!!, sha256(token))).thenReturn(
-            RefreshTokenEntity(userId = user.id!!, expiresAt = Instant.now().plusSeconds(60), hashedToken = sha256(token))
-        )
-        return token
-    }
-
     @Test
-    fun `refresh replaces the used token with a new one`() {
-        val user = existing(testUser())
-        val old = storedRefreshToken(user)
-        val data = service.refresh(old).data
-
-        assertNotEquals(old, data.refreshToken)
-        assertTrue(jwt.validateAccessToken(data.accessToken))
-        verify(refreshTokens).deleteByUserIdAndHashedToken(user.id!!, sha256(old))
-        val stored = callsTo(refreshTokens, "save").single().single() as RefreshTokenEntity
-        assertEquals(sha256(data.refreshToken), stored.hashedToken)
-    }
-
-    @Test
-    fun `approved doctor can refresh`() {
+    fun `refresh returns the renewed session's tokens`() {
         val user = existing(testUser(UserRole.DOCTOR))
-        val data = service.refresh(storedRefreshToken(user)).data
-        assertEquals(UserRole.DOCTOR, jwt.getUserRoleFromToken(data.accessToken))
+        val token = signedToken(user.id!!, "refresh")
+        `when`(sessions.refresh(user, token)).thenReturn(SessionTokens("a", "r"))
+
+        val data = service.refresh(token).data
+        assertEquals("a" to "r", data.accessToken to data.refreshToken)
+    }
+
+    @Test
+    fun `refresh is refused when the session can't be renewed`() {
+        val user = existing(testUser())
+        assertFailsWith<InvalidTokenException> { service.refresh(signedToken(user.id!!, "refresh")) }
     }
 
     @Test
     fun `doctor whose approval was withdrawn can't refresh`() {
         val user = existing(testUser(UserRole.DOCTOR, doctorApproved = false))
-        val token = storedRefreshToken(user)
 
-        assertFailsWith<DoctorNotApprovedException> { service.refresh(token) }
+        assertFailsWith<DoctorNotApprovedException> { service.refresh(signedToken(user.id!!, "refresh")) }
         verify(audit).record(
             user.id!!, AuditLogAction.SESSION_REFRESH, AuditLogOutcome.DENIED, AuditFailureReason.DOCTOR_NOT_APPROVED
         )
-        assertEquals(emptyList(), callsTo(refreshTokens, "save"))
+        verifyNoInteractions(sessions)
     }
 
     @Test
-    fun `access, expired and malformed tokens can't be used to refresh`() {
+    fun `access, expired, malformed and session-less tokens can't be used to refresh`() {
         val user = existing(testUser())
         listOf(
-            jwt.generateAccessToken(user.id!!, user.role),
+            signedToken(user.id!!, "access"),
             signedToken(user.id!!, "refresh", expiresAt = Instant.now().minusSeconds(60)),
+            signedToken(user.id!!, "refresh", sessionId = null),
             "not-a-token"
         ).forEach { assertFailsWith<InvalidTokenException> { service.refresh(it) } }
-        verifyNoInteractions(refreshTokens)
+        verifyNoInteractions(sessions)
     }
 
     @Test
@@ -313,19 +282,19 @@ class AuthServiceTest {
         val id = UUID.randomUUID()
         `when`(users.findById(id)).thenReturn(Optional.empty())
         assertFailsWith<UserDoesNotExistException> { service.refresh(signedToken(id, "refresh")) }
-        verifyNoInteractions(refreshTokens)
+        verifyNoInteractions(sessions)
     }
 
     // --- logout ---
 
     @Test
-    fun `logout ends all sessions, unregisters devices and is audited`() {
-        val id = UUID.randomUUID()
+    fun `logout ends the current session and is audited`() {
+        val (id, sessionId) = UUID.randomUUID() to UUID.randomUUID()
         `when`(currentUser.getCurrentUserId()).thenReturn(id)
+        `when`(currentUser.getCurrentSessionId()).thenReturn(sessionId)
         service.logout()
 
-        verify(refreshTokens).deleteByUserId(id)
-        verify(push).unregisterAllDevices(id)
+        verify(sessions).logout(sessionId, id)
         verify(audit).record(id, AuditLogAction.LOGOUT)
     }
 
@@ -333,6 +302,6 @@ class AuthServiceTest {
     fun `logout without a signed-in user changes nothing`() {
         `when`(currentUser.getCurrentUserId()).thenThrow(UserNotAuthenticatedException())
         assertFailsWith<UserNotAuthenticatedException> { service.logout() }
-        verifyNoInteractions(refreshTokens, push, audit)
+        verifyNoInteractions(sessions, audit)
     }
 }

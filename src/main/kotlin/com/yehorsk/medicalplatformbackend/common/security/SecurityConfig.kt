@@ -24,7 +24,7 @@ class SecurityConfig(
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests { auth ->
                 auth
-                    .requestMatchers("/api/auth/change-password")
+                    .requestMatchers("/api/auth/change-password", "/api/auth/sessions", "/api/auth/sessions/**")
                     .authenticated()
                     .requestMatchers("/api/auth/**")
                     .permitAll()

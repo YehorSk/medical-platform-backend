@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/fragments/layout :: page(#{email.new-sign-in.subject}, ~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p style="margin:0 0 16px;" th:text="#{email.new-sign-in.intro(${signedInAt})}">Your account was signed in to on a new device.</p>
+    <p style="margin:0;" th:text="#{email.new-sign-in.warning}">If this was not you, reset your password.</p>
+</th:block>
+</body>
+</html>

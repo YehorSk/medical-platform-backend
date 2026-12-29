@@ -49,11 +49,26 @@ class NotificationUserEventListener(
                     )
                 }
                 is UserEvent.PasswordChanged -> sendPasswordChangedEmail(event)
+                is UserEvent.SignedInOnNewDevice -> sendNewSignInEmail(event)
                 else -> Unit
             }
         } catch (e: Exception) {
             logger.error("Failed to handle user event {} ({}): {}", event.eventId, event.eventKey, e.javaClass.simpleName)
         }
+    }
+
+    private fun sendNewSignInEmail(event: UserEvent.SignedInOnNewDevice) {
+        val user = userRepository.findUserEntityById(event.userId)
+        if (user == null) {
+            logger.warn("New-sign-in email skipped: user {} not found", event.userId)
+            return
+        }
+        mailService.sendNewSignInEmail(
+            email = user.email,
+            username = "${user.firstName} ${user.lastName}",
+            signedInAt = event.occurredAt,
+            lang = user.lang
+        )
     }
 
     private fun sendPasswordChangedEmail(event: UserEvent.PasswordChanged) {

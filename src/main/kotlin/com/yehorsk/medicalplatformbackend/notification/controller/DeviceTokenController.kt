@@ -29,6 +29,7 @@ class DeviceTokenController(
         val userId = currentUserProvider.getCurrentUserId()
         return pushNotificationService.registerDevice(
             userId = userId,
+            sessionId = currentUserProvider.getCurrentSessionId(),
             token = body.token,
             platform = body.platform.toPlatformEntity()
         ).toDeviceTokenDto()

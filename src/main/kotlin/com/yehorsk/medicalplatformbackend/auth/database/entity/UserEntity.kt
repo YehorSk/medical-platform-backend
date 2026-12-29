@@ -118,9 +118,3 @@ enum class UserLang(val locale: Locale) {
         }
     }
 }
-
-fun maxSessionsFor(role: UserRole): Int = when (role) {
-    UserRole.PATIENT -> 1
-    UserRole.DOCTOR -> 2
-    UserRole.ADMIN -> 1
-}

@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus
 class EmailIsTakenException : AppException("EMAIL_TAKEN", HttpStatus.CONFLICT, localized("error.auth.email-taken"))
 class InvalidCredentialsException : AppException("INVALID_CREDENTIALS", HttpStatus.UNAUTHORIZED, localized("error.auth.invalid-credentials"))
 class InvalidTokenException : AppException("INVALID_TOKEN", HttpStatus.UNAUTHORIZED, localized("error.auth.invalid-token"))
+// Same response for an unknown session and one of another user, so IDs can't be probed
+class SessionNotFoundException : AppException("SESSION_NOT_FOUND", HttpStatus.NOT_FOUND, localized("error.auth.session-not-found"))
 class UserAlreadyExistException : AppException("USER_EXISTS", HttpStatus.CONFLICT, localized("error.auth.user-exists"))
 class UserDoesNotExistException : AppException("USER_NOT_FOUND", HttpStatus.UNAUTHORIZED, localized("error.auth.user-not-found"))
 class UserNotAuthenticatedException : AppException("UNAUTHORIZED", HttpStatus.UNAUTHORIZED, localized("error.auth.not-authenticated"))

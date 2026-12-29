@@ -3,6 +3,7 @@ package com.yehorsk.medicalplatformbackend.common.domain.type
 import java.util.UUID
 
 typealias UserId = UUID
+typealias SessionId = UUID
 typealias DoctorId = UUID
 typealias SpecializationId = UUID
 typealias MedicalCardId = UUID

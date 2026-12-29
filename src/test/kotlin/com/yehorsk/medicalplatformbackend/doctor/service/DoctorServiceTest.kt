@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.doctor.service
 
+import com.yehorsk.medicalplatformbackend.auth.service.SessionService
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
@@ -52,7 +53,8 @@ class DoctorServiceTest {
         patientHasDoctorRepository = mock(PatientHasDoctorRepository::class.java),
         currentUserProvider = mock(CurrentUserProvider::class.java),
         conversationRepository = mock(ConversationRepository::class.java),
-        authEventService = mock(AuthEventService::class.java)
+        authEventService = mock(AuthEventService::class.java),
+        sessionService = mock(SessionService::class.java)
     )
 
     @Test

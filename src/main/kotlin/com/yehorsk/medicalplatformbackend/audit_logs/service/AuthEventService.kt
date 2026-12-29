@@ -17,10 +17,10 @@ import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionDefinition
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 
-/** Account activity (login, logout, password reset), stored in audit_logs without a medical card */
 @Service
 class AuthEventService(
     private val auditLogRepository: AuditLogRepository,
@@ -40,27 +40,45 @@ class AuthEventService(
         action: AuditLogAction,
         outcome: AuditLogOutcome = AuditLogOutcome.SUCCESS,
         failureReason: AuditFailureReason? = null,
-        // Non-sensitive context only (e.g. names of changed fields), never values
         detail: String = ""
     ) {
         try {
-            val client = clientResolver.current()
-            val log = AuditLogEntity(
-                accessedById = userId,
-                action = action,
-                outcome = outcome,
-                failureReason = failureReason,
-                detail = detail,
-                ipAddress = client?.ipAddress?.take(AuditLogEntity.MAX_IP_LENGTH),
-                userAgent = client?.userAgent?.take(AuditLogEntity.MAX_USER_AGENT_LENGTH)
-            )
+            val log = entry(userId, action, outcome, failureReason, detail)
             newTransaction.executeWithoutResult { auditLogRepository.save(log) }
         } catch (e: Exception) {
             logger.error("Failed to record auth event {} for user {}", action, userId, e)
         }
     }
 
-    /** For successful changes: a rolled-back transaction leaves no entry, and a new user exists before it's referenced */
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun recordInTransaction(
+        userId: UserId,
+        action: AuditLogAction,
+        outcome: AuditLogOutcome = AuditLogOutcome.SUCCESS,
+        detail: String = ""
+    ) {
+        auditLogRepository.save(entry(userId, action, outcome, null, detail))
+    }
+
+    private fun entry(
+        userId: UserId,
+        action: AuditLogAction,
+        outcome: AuditLogOutcome,
+        failureReason: AuditFailureReason?,
+        detail: String
+    ): AuditLogEntity {
+        val client = clientResolver.current()
+        return AuditLogEntity(
+            accessedById = userId,
+            action = action,
+            outcome = outcome,
+            failureReason = failureReason,
+            detail = detail,
+            ipAddress = client?.ipAddress?.take(AuditLogEntity.MAX_IP_LENGTH),
+            userAgent = client?.userAgent?.take(AuditLogEntity.MAX_USER_AGENT_LENGTH)
+        )
+    }
+
     fun recordAfterCommit(userId: UserId, action: AuditLogAction, detail: String = "") {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             record(userId, action, detail = detail)

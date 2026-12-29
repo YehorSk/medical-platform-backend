@@ -49,6 +49,10 @@ class AuthExceptionHandler {
     fun onTooManyRequests(e: TooManyRequestsException, request: HttpServletRequest) =
         e.toResponse(request)
 
+    @ExceptionHandler(SessionNotFoundException::class)
+    fun onSessionNotFound(e: SessionNotFoundException, request: HttpServletRequest) =
+        e.toResponse(request)
+
     @ExceptionHandler(EmailNotVerifiedException::class)
     fun onEmailNotVerified(e: EmailNotVerifiedException, request: HttpServletRequest) =
         e.toResponse(request)

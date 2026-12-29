@@ -1,5 +1,7 @@
 package com.yehorsk.medicalplatformbackend.auth
 
+import com.yehorsk.medicalplatformbackend.auth.database.repository.UserSessionRepository
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserSessionEntity
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
@@ -31,10 +33,10 @@ fun testUser(role: UserRole = UserRole.PATIENT, doctorApproved: Boolean = true) 
     if (role == UserRole.DOCTOR) it.doctor = DoctorEntity(licenseNumber = "L-1", user = it, approved = doctorApproved)
 }
 
-/** Issued an hour ago by default: tokens issued to a user within the same second are identical. */
 fun signedToken(
     userId: UUID,
     type: String,
+    sessionId: UUID? = UUID.randomUUID(),
     issuedAt: Instant = Instant.now().minusSeconds(3600),
     expiresAt: Instant = Instant.now().plusSeconds(3600),
     secret: String = TEST_JWT_SECRET,
@@ -42,6 +44,7 @@ fun signedToken(
     .subject(userId.toString())
     .claim("role", UserRole.PATIENT.name)
     .claim("type", type)
+    .apply { sessionId?.let { claim("sid", it.toString()) } }
     .issuedAt(Date.from(issuedAt))
     .expiration(Date.from(expiresAt))
     .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret)), Jwts.SIG.HS256)
@@ -53,6 +56,27 @@ fun sha256(token: String): String =
 /** Arguments of every call to [method] on a mock. */
 fun callsTo(mock: Any, method: String): List<List<Any?>> =
     mockingDetails(mock).invocations.filter { it.method.name == method }.map { it.arguments.toList() }
+
+/** Session table kept in memory. */
+class FakeSessions {
+    val rows = linkedMapOf<UUID, UserSessionEntity>()
+    val active get() = rows.values.filter { it.isActive(Instant.now()) }
+
+    val repository: UserSessionRepository = mock(UserSessionRepository::class.java) { call ->
+        val args = call.arguments
+        when (call.method.name) {
+            "lockUser" -> args[0]
+            "findActive" -> active.filter { it.userId == args[0] }.sortedBy { it.createdAt }
+            "existsByUserIdAndDeviceId" -> rows.values.any { it.userId == args[0] && it.deviceId == args[1] }
+            "findForUpdate" -> rows[args[0]]?.takeIf { it.userId == args[1] }
+            "existsByIdAndUserIdAndEndedAtIsNullAndExpiresAtAfter" ->
+                rows[args[0]]?.let { it.userId == args[1] && it.isActive(args[2] as Instant) } ?: false
+            "save" -> (args[0] as UserSessionEntity).also { rows[it.id] = it }
+            "deleteFinished" -> 0
+            else -> null
+        }
+    }
+}
 
 /** Keeps values and their time to live in memory; nothing expires by itself. */
 class FakeRedis {

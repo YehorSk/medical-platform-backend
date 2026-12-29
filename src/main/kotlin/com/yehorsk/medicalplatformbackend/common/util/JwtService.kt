@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.common.util
 
+import com.yehorsk.medicalplatformbackend.common.domain.type.SessionId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.InvalidTokenException
@@ -31,37 +32,43 @@ class JwtService(
         userId: UserId,
         type: String,
         role: UserRole,
+        sessionId: SessionId,
         expiry: Long
     ): String {
         val now = Date()
         val expiryDate = Date(now.time + expiry)
         return Jwts
             .builder()
+            // Without it, two tokens made in the same second would be identical
+            .id(UUID.randomUUID().toString())
             .subject(userId.toString())
             .claim("role", role.name)
             .claim("type", type)
+            .claim("sid", sessionId.toString())
             .issuedAt(now)
             .expiration(expiryDate)
             .signWith(signingKey, Jwts.SIG.HS256)
             .compact()
     }
 
-    fun generateAccessToken(userId: UserId, role: UserRole): String {
-        return generateToken(userId, "access", role, accessTokenValidityMs)
+    fun generateAccessToken(userId: UserId, role: UserRole, sessionId: SessionId): String {
+        return generateToken(userId, "access", role, sessionId, accessTokenValidityMs)
     }
 
-    fun generateRefreshToken(userId: UserId, role: UserRole): String {
-        return generateToken(userId, "refresh", role, refreshTokenValidityMs)
+    fun generateRefreshToken(userId: UserId, role: UserRole, sessionId: SessionId): String {
+        return generateToken(userId, "refresh", role, sessionId, refreshTokenValidityMs)
     }
 
     fun validateAccessToken(token: String): Boolean {
         val claims = parseAllClaims(token) ?: return false
+        if (claims["sid"] == null) return false
         val tokenType = claims["type"] as? String ?: return false
         return tokenType == "access"
     }
 
     fun validateRefreshToken(token: String): Boolean {
         val claims = parseAllClaims(token) ?: return false
+        if (claims["sid"] == null) return false
         val tokenType = claims["type"] as? String ?: return false
         return tokenType == "refresh"
     }
@@ -69,6 +76,12 @@ class JwtService(
     fun getUserIdFromToken(token: String): UserId {
         val claims = parseAllClaims(token) ?: throw InvalidTokenException()
         return UUID.fromString(claims.subject)
+    }
+
+    /** Tokens from before sessions existed have none and are refused. */
+    fun getSessionIdFromToken(token: String): SessionId {
+        val sessionId = parseAllClaims(token)?.get("sid") as? String ?: throw InvalidTokenException()
+        return UUID.fromString(sessionId)
     }
 
     fun getExpirationFromToken(token: String): Instant {

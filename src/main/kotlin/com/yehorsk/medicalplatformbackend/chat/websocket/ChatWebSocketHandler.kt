@@ -18,10 +18,13 @@ import com.yehorsk.medicalplatformbackend.chat.service.dto.ws.IncomingWebSocketM
 import com.yehorsk.medicalplatformbackend.chat.service.dto.ws.OutgoingWebSocketMessage
 import com.yehorsk.medicalplatformbackend.chat.service.dto.ws.OutgoingWebSocketMessageType
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.InvalidTokenException
+import com.yehorsk.medicalplatformbackend.auth.service.SessionService
+import com.yehorsk.medicalplatformbackend.auth.service.SessionsEndedEvent
 import com.yehorsk.medicalplatformbackend.auth.service.TermsService
 import com.yehorsk.medicalplatformbackend.chat.service.exceptions.types.ConversationNotActiveException
 import com.yehorsk.medicalplatformbackend.chat.service.exceptions.types.ConversationNotFoundException
 import com.yehorsk.medicalplatformbackend.common.domain.type.ConversationId
+import com.yehorsk.medicalplatformbackend.common.domain.type.SessionId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.common.util.JwtService
 import com.yehorsk.medicalplatformbackend.notification.infra.notifications.model.UserNotificationEvent
@@ -48,10 +51,12 @@ class ChatWebSocketHandler(
     private val objectMapper: ObjectMapper,
     private val jwtService: JwtService,
     private val termsService: TermsService,
+    private val sessionService: SessionService,
     private val messageSource: MessageSource
 ) : TextWebSocketHandler() {
 
     companion object {
+        private val SESSION_ENDED = CloseStatus.POLICY_VIOLATION.withReason("Session ended")
         private const val PING_INTERVAL_MS = 30_000L
         private const val PONG_TIMEOUT_MS = 60_000L
         private const val MAX_CONTENT_LENGTH = 2000
@@ -72,9 +77,13 @@ class ChatWebSocketHandler(
             return
         }
 
-        val (userId, tokenExpiresAt) = try {
+        val (userId, sessionId, tokenExpiresAt) = try {
             if (!jwtService.validateAccessToken(authHeader)) throw InvalidTokenException()
-            jwtService.getUserIdFromToken(authHeader) to jwtService.getExpirationFromToken(authHeader)
+            Triple(
+                jwtService.getUserIdFromToken(authHeader),
+                jwtService.getSessionIdFromToken(authHeader),
+                jwtService.getExpirationFromToken(authHeader)
+            )
         } catch (e: Exception) {
             logger.warn("Session {} closed: invalid token", session.id)
             session.close(CloseStatus.POLICY_VIOLATION.withReason("Authentication failed"))
@@ -94,12 +103,19 @@ class ChatWebSocketHandler(
 
         sessions[session.id] = UserSession(
             userId = userId,
+            sessionId = sessionId,
             session = safeSession,
             tokenExpiresAt = tokenExpiresAt,
             locale = (UserLang.fromAcceptLanguage(session.handshakeHeaders.getFirst(HttpHeaders.ACCEPT_LANGUAGE))
                 ?: UserLang.EN).locale
         )
         userToSessions.computeIfAbsent(userId) { ConcurrentHashMap.newKeySet() }.add(session.id)
+
+        // Checked only once the socket is listed, so a session ending at this moment can't be missed
+        if (!sessionService.isActive(sessionId, userId)) {
+            closeEnded(session)
+            return
+        }
 
         logger.info("WebSocket connected: user={}", userId)
     }
@@ -211,6 +227,11 @@ class ChatWebSocketHandler(
         sendToUsers(event.participantIds, json)
     }
 
+    @TransactionalEventListener(fallbackExecution = true)
+    fun onSessionsEnded(event: SessionsEndedEvent) {
+        sessions.values.filter { it.sessionId in event.sessionIds }.forEach { closeEnded(it.session) }
+    }
+
     @EventListener
     fun onUserNotification(event: UserNotificationEvent) {
         val json = objectMapper.writeValueAsString(
@@ -233,13 +254,17 @@ class ChatWebSocketHandler(
         }
     }
 
-    // The socket is only as valid as the access token it was opened with; the client reconnects with a fresh one
     private fun closeIfTokenExpired(userSession: UserSession): Boolean {
         if (Instant.now().isBefore(userSession.tokenExpiresAt)) return false
 
         logger.info("Session {} closed: access token expired", userSession.session.id)
         runCatching { userSession.session.close(CloseStatus.POLICY_VIOLATION.withReason("Token expired")) }
         return true
+    }
+
+    private fun closeEnded(session: WebSocketSession) {
+        afterConnectionClosed(session, SESSION_ENDED)
+        runCatching { session.close(SESSION_ENDED) }
     }
 
     private fun sendError(userSession: UserSession, code: String, text: LocalizedText) {
@@ -262,6 +287,7 @@ class ChatWebSocketHandler(
 
     private data class UserSession(
         val userId: UserId,
+        val sessionId: SessionId,
         val session: WebSocketSession,
         val tokenExpiresAt: Instant,
         val locale: Locale,

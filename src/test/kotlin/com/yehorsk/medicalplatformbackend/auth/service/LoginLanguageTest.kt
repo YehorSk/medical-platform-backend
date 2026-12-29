@@ -5,7 +5,6 @@ import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
-import com.yehorsk.medicalplatformbackend.auth.database.repository.RefreshTokenRepository
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.EmailNotVerifiedException
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.InvalidCredentialsException
@@ -17,7 +16,6 @@ import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
 import com.yehorsk.medicalplatformbackend.doctor.database.repository.DoctorRepository
 import com.yehorsk.medicalplatformbackend.doctor.exceptions.types.DoctorNotApprovedException
 import com.yehorsk.medicalplatformbackend.medical_card.database.repository.MedicalCardRepository
-import com.yehorsk.medicalplatformbackend.notification.service.PushNotificationService
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
@@ -43,11 +41,10 @@ class LoginLanguageTest {
         doctorRepository = mock(DoctorRepository::class.java),
         medicalCardRepository = mock(MedicalCardRepository::class.java),
         passwordEncoder = encoder,
-        refreshTokenRepository = mock(RefreshTokenRepository::class.java),
+        sessionService = mock(SessionService::class.java) { SessionTokens("access", "refresh") },
         userProvider = mock(CurrentUserProvider::class.java),
         emailVerificationService = mock(EmailVerificationService::class.java),
         eventPublisher = mock(EventPublisher::class.java),
-        pushNotificationService = mock(PushNotificationService::class.java),
         authEventService = audit,
         passwordPolicy = PasswordPolicy(emptySet()),
         termsService = mock(TermsService::class.java),

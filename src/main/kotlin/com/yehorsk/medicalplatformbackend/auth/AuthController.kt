@@ -15,12 +15,17 @@ import com.yehorsk.medicalplatformbackend.auth.service.dto.request.ResetPassword
 import com.yehorsk.medicalplatformbackend.auth.service.dto.request.VerifyEmailRequest
 import com.yehorsk.medicalplatformbackend.auth.service.dto.request.VerifyResetTokenRequestDto
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.AuthenticatedUserResponseDto
+import com.yehorsk.medicalplatformbackend.auth.service.dto.response.SessionResponseDto
 import com.yehorsk.medicalplatformbackend.common.api.config.EmailRateLimiter
 import com.yehorsk.medicalplatformbackend.common.api.config.AllowedWithoutTerms
 import com.yehorsk.medicalplatformbackend.common.api.config.IpRateLimit
+import com.yehorsk.medicalplatformbackend.common.domain.type.SessionId
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponse
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
 import jakarta.validation.Valid
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -62,9 +67,10 @@ class AuthController(
         return authService.login(request)
     }
 
+    // Every device refreshes about 4 times an hour, and all devices on one network share an IP address
     @PostMapping("/refresh")
     @IpRateLimit(
-        requests = 10,
+        requests = 120,
         duration = 1L,
         unit = TimeUnit.HOURS
     )
@@ -77,6 +83,21 @@ class AuthController(
     @PostMapping("/logout")
     fun logout(): ApiResponse {
         return authService.logout()
+    }
+
+    @GetMapping("/sessions")
+    fun sessions(): ApiResponseWithData<List<SessionResponseDto>> {
+        return authService.sessions()
+    }
+
+    @DeleteMapping("/sessions/{sessionId}")
+    fun endSession(@PathVariable sessionId: SessionId): ApiResponse {
+        return authService.endSession(sessionId)
+    }
+
+    @DeleteMapping("/sessions")
+    fun endOtherSessions(): ApiResponse {
+        return authService.endOtherSessions()
     }
 
     @PostMapping("/forgot-password")

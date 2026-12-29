@@ -11,6 +11,7 @@ import com.yehorsk.medicalplatformbackend.common.domain.type.ConversationId
 import com.yehorsk.medicalplatformbackend.common.domain.type.ExportJobId
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordAttachmentId
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordId
+import com.yehorsk.medicalplatformbackend.common.domain.type.SessionId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.notification.exceptions.types.InvalidDeviceTokenException
 import com.yehorsk.medicalplatformbackend.notification.infra.database.DeviceTokenRepository
@@ -55,6 +56,7 @@ class PushNotificationService(
     @Transactional
     fun registerDevice(
         userId: UserId,
+        sessionId: SessionId,
         token: String,
         platform: PlatformEntity
     ): DeviceToken {
@@ -69,10 +71,12 @@ class PushNotificationService(
 
         val saved = storedToken?.let { existing ->
             existing.userId = userId
+            existing.sessionId = sessionId
             tokenRepository.save(existing)
         } ?: tokenRepository.save(
             DeviceTokenEntity(
                 userId = userId,
+                sessionId = sessionId,
                 token = normalizedToken,
                 platform = platform
             )
@@ -87,13 +91,13 @@ class PushNotificationService(
     }
 
     @Transactional
-    fun unregisterAllDevices(userId: UserId) {
-        tokenRepository.deleteByUserId(userId)
+    fun unregisterSessionDevices(sessionId: SessionId) {
+        tokenRepository.deleteBySessionId(sessionId)
     }
 
     @Transactional
     fun unregisterDevicesWithoutActiveSession(now: Instant): Int =
-        tokenRepository.deleteForUsersWithoutActiveSession(now)
+        tokenRepository.deleteWithoutActiveSession(now)
 
     fun sendNewMessageNotifications(
         recipientUserIds: List<UserId>,
@@ -341,10 +345,13 @@ class PushNotificationService(
                             "Dropping old retry (${elapsed.toMinutes()} old)"
                         )
                     } else {
-                        sendWithRetry(
-                            retry.notification,
-                            retry.attempt
-                        )
+                        val recipients = stillRegistered(retry.notification.recipients)
+                        if (recipients.isNotEmpty()) {
+                            sendWithRetry(
+                                retry.notification.copy(recipients = recipients),
+                                retry.attempt
+                            )
+                        }
                     }
                 } catch (exception: Exception) {
                     log.warn(
@@ -354,6 +361,13 @@ class PushNotificationService(
                 }
             }
         }
+    }
+
+    // The user may have signed out of a device, or another user in to it, since the first attempt
+    private fun stillRegistered(devices: List<DeviceToken>): List<DeviceToken> {
+        val registered = tokenRepository.findByUserIdIn(devices.map { it.userId }.distinct())
+            .map { it.userId to it.token }.toSet()
+        return devices.filter { (it.userId to it.token) in registered }
     }
 
     private data class RetryData(

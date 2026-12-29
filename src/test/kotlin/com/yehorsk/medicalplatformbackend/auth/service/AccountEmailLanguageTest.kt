@@ -3,7 +3,6 @@ package com.yehorsk.medicalplatformbackend.auth.service
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
-import com.yehorsk.medicalplatformbackend.auth.database.repository.RefreshTokenRepository
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.auth.service.dto.request.GetResetTokenRequestDto
 import com.yehorsk.medicalplatformbackend.auth.service.dto.request.ResetPasswordRequestDto
@@ -12,7 +11,6 @@ import com.yehorsk.medicalplatformbackend.common.infra.EventPublisher
 import com.yehorsk.medicalplatformbackend.common.service.MailService
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
 import com.yehorsk.medicalplatformbackend.notification.infra.NotificationUserEventListener
-import com.yehorsk.medicalplatformbackend.notification.service.PushNotificationService
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockingDetails
@@ -41,8 +39,8 @@ class AccountEmailLanguageTest {
     private val mail = mock(MailService::class.java)
 
     private val reset = PasswordResetService(
-        encoder, redis, users, mock(RefreshTokenRepository::class.java), events,
-        mock(PushNotificationService::class.java), mock(AuthEventService::class.java), PasswordPolicy(emptySet())
+        encoder, redis, users, mock(SessionService::class.java), events,
+        mock(AuthEventService::class.java), PasswordPolicy(emptySet())
     )
     private val verification = EmailVerificationService(redis, mail, users, events, mock(AuthEventService::class.java))
 

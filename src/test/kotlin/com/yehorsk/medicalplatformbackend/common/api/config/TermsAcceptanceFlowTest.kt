@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.common.api.config
 
+import com.yehorsk.medicalplatformbackend.auth.service.SessionService
 import com.yehorsk.medicalplatformbackend.auth.service.UserLanguageService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
@@ -7,7 +8,6 @@ import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.AuthController
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
-import com.yehorsk.medicalplatformbackend.auth.database.repository.RefreshTokenRepository
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.auth.exceptions.AuthExceptionHandler
 import com.yehorsk.medicalplatformbackend.auth.service.AuthService
@@ -24,7 +24,6 @@ import com.yehorsk.medicalplatformbackend.common.security.JwtAuthFilter
 import com.yehorsk.medicalplatformbackend.common.security.SecurityConfig
 import com.yehorsk.medicalplatformbackend.common.util.JwtService
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
-import com.yehorsk.medicalplatformbackend.notification.service.PushNotificationService
 import com.yehorsk.medicalplatformbackend.user.UserController
 import com.yehorsk.medicalplatformbackend.user.service.UserService
 import org.junit.jupiter.api.BeforeEach
@@ -88,8 +87,7 @@ class TermsAcceptanceFlowTest {
     @MockitoBean lateinit var authService: AuthService
     @MockitoBean lateinit var conversations: ConversationService
     @MockitoBean lateinit var passwordEncoder: PasswordEncoder
-    @MockitoBean lateinit var refreshTokens: RefreshTokenRepository
-    @MockitoBean lateinit var push: PushNotificationService
+    @MockitoBean lateinit var sessions: SessionService
     @MockitoBean lateinit var passwordPolicy: PasswordPolicy
     @MockitoBean lateinit var passwordReset: PasswordResetService
     @MockitoBean lateinit var events: EventPublisher
@@ -103,6 +101,7 @@ class TermsAcceptanceFlowTest {
 
     private lateinit var mvc: MockMvc
     private val userId = UUID.randomUUID()
+    private val sessionId = UUID.randomUUID()
     private val user = UserEntity(
         id = userId, email = "jane@example.com", hashedPassword = "x", firstName = "Jane", lastName = "Doe"
     )
@@ -113,12 +112,13 @@ class TermsAcceptanceFlowTest {
             .apply<DefaultMockMvcBuilder>(springSecurity())
             .build()
         `when`(users.findUserEntityById(userId)).thenReturn(user)
+        `when`(sessions.isActive(sessionId, userId)).thenReturn(true)
         `when`(users.existsByIdAndTermsAcceptedAtIsNotNull(userId)).thenAnswer { user.termsAcceptedAt != null }
         `when`(conversations.findConversationByUser()).thenReturn(emptyList())
     }
 
     private fun MockHttpServletRequestBuilder.signedIn() =
-        header("Authorization", "Bearer ${jwt.generateAccessToken(userId, UserRole.PATIENT)}")
+        header("Authorization", "Bearer ${jwt.generateAccessToken(userId, UserRole.PATIENT, sessionId)}")
 
     @Test
     fun `older account is blocked, accepts, and is then allowed`() {

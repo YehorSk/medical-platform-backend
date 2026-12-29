@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.notification.infra.database.model
 
+import com.yehorsk.medicalplatformbackend.common.domain.type.SessionId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -18,6 +19,7 @@ import java.time.Instant
     name = "device_tokens",
     indexes = [
         Index(name = "idx_device_tokens_user_id", columnList = "user_id"),
+        Index(name = "idx_device_tokens_session", columnList = "session_id"),
         Index(name = "idx_device_tokens_token", columnList = "token", unique = true),
     ]
 )
@@ -27,6 +29,8 @@ class DeviceTokenEntity(
     var id: Long = 0,
     @Column(nullable = false)
     var userId: UserId,
+    @Column(name = "session_id", nullable = false)
+    var sessionId: SessionId,
     @Column(nullable = false)
     var token: String,
     @Enumerated(EnumType.STRING)

@@ -1,5 +1,7 @@
 package com.yehorsk.medicalplatformbackend.patient_doctor_access.controller
 
+import org.mockito.Mockito.`when`
+import com.yehorsk.medicalplatformbackend.auth.service.SessionService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
 import com.yehorsk.medicalplatformbackend.common.exceptions.GlobalExceptionHandler
 import com.yehorsk.medicalplatformbackend.common.security.JwtAuthFilter
@@ -55,6 +57,7 @@ class PatientHasDoctorEndpointsTest {
     }
 
     @MockitoBean lateinit var service: PatientHasDoctorService
+    @MockitoBean lateinit var sessions: SessionService
 
     @Autowired lateinit var context: WebApplicationContext
     @Autowired lateinit var jwt: JwtService
@@ -82,7 +85,9 @@ class PatientHasDoctorEndpointsTest {
 
     @Test
     fun `a doctor can't give or revoke access`() {
-        val token = jwt.generateAccessToken(UUID.randomUUID(), UserRole.DOCTOR)
+        val (userId, sessionId) = UUID.randomUUID() to UUID.randomUUID()
+        `when`(sessions.isActive(sessionId, userId)).thenReturn(true)
+        val token = jwt.generateAccessToken(userId, UserRole.DOCTOR, sessionId)
         listOf("give-access", "revoke").forEach { path ->
             mvc.perform(
                 post("/api/patient-doctor-access/$path")

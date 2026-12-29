@@ -121,6 +121,7 @@ enum class AuditLogAction {
     REGISTERED,
     EMAIL_VERIFIED,
     SESSION_REFRESH,
+    SESSION_REVOKED,
 
     NOTIFICATIONS_LIST,
     NOTIFICATION_READ,
@@ -131,7 +132,7 @@ enum class AuditLogAction {
 
     companion object {
         val AUTH_ACTIONS = setOf(
-            LOGIN, LOGOUT,
+            LOGIN, LOGOUT, SESSION_REVOKED,
             PASSWORD_RESET_REQUESTED, PASSWORD_RESET_CODE_CHECK, PASSWORD_RESET,
             PASSWORD_CHANGED, PROFILE_UPDATED, TERMS_ACCEPTED
         )

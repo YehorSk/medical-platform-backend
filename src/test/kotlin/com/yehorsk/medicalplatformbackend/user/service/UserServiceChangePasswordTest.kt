@@ -1,12 +1,14 @@
 package com.yehorsk.medicalplatformbackend.user.service
 
+import org.mockito.Mockito.verifyNoInteractions
+import com.yehorsk.medicalplatformbackend.auth.database.entity.SessionEndReason
+import com.yehorsk.medicalplatformbackend.auth.service.SessionService
 import com.yehorsk.medicalplatformbackend.auth.service.UserLanguageService
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditFailureReason
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogOutcome
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
-import com.yehorsk.medicalplatformbackend.auth.database.repository.RefreshTokenRepository
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.WeakPasswordException
 import com.yehorsk.medicalplatformbackend.auth.exceptions.types.WrongCurrentPasswordException
@@ -16,7 +18,6 @@ import com.yehorsk.medicalplatformbackend.auth.service.TermsService
 import com.yehorsk.medicalplatformbackend.common.infra.EventPublisher
 import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
-import com.yehorsk.medicalplatformbackend.notification.service.PushNotificationService
 import com.yehorsk.medicalplatformbackend.user.service.dto.request.ChangePasswordRequestDto
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
@@ -39,14 +40,14 @@ class UserServiceChangePasswordTest {
     )
 
     private val audit = mock(AuthEventService::class.java)
+    private val sessions = mock(SessionService::class.java)
     private val resetService = mock(PasswordResetService::class.java)
 
     private val service = UserService(
         userProvider = mock(CurrentUserProvider::class.java).also { `when`(it.getCurrentUserId()).thenReturn(userId) },
         userRepository = mock(UserRepository::class.java).also { `when`(it.findUserEntityById(userId)).thenReturn(user) },
         passwordEncoder = encoder,
-        refreshTokenRepository = mock(RefreshTokenRepository::class.java),
-        pushNotificationService = mock(PushNotificationService::class.java),
+        sessionService = sessions,
         authEventService = audit,
         passwordPolicy = PasswordPolicy(emptySet()),
         passwordResetService = resetService,
@@ -74,12 +75,14 @@ class UserServiceChangePasswordTest {
     @Test
     fun `weak new password is rejected and nothing is changed`() {
         assertFailsWith<WeakPasswordException> { change(current, "short") }
+        verifyNoInteractions(sessions)
         verify(resetService, never()).clearResetState(userId, "jane@example.com")
     }
 
     @Test
-    fun `successful change clears any outstanding reset code and is audited`() {
+    fun `successful change ends all sessions, clears any outstanding reset code and is audited`() {
         change(current, "a brand new passphrase")
+        verify(sessions).endAll(userId, SessionEndReason.PASSWORD_CHANGED)
         verify(resetService).clearResetState(userId, "jane@example.com")
         verify(audit).record(userId, AuditLogAction.PASSWORD_CHANGED)
     }

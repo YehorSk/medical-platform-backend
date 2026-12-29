@@ -1,16 +1,17 @@
 package com.yehorsk.medicalplatformbackend.auth
 
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
-import com.yehorsk.medicalplatformbackend.auth.database.entity.RefreshTokenEntity
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
-import com.yehorsk.medicalplatformbackend.auth.database.repository.RefreshTokenRepository
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserSessionEntity
 import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepository
+import com.yehorsk.medicalplatformbackend.auth.database.repository.UserSessionRepository
 import com.yehorsk.medicalplatformbackend.auth.exceptions.AuthExceptionHandler
 import com.yehorsk.medicalplatformbackend.auth.service.AuthService
 import com.yehorsk.medicalplatformbackend.auth.service.EmailVerificationService
 import com.yehorsk.medicalplatformbackend.auth.service.PasswordPolicy
 import com.yehorsk.medicalplatformbackend.auth.service.PasswordResetService
+import com.yehorsk.medicalplatformbackend.auth.service.SessionService
 import com.yehorsk.medicalplatformbackend.auth.service.TermsService
 import com.yehorsk.medicalplatformbackend.auth.service.UserLanguageService
 import com.yehorsk.medicalplatformbackend.common.api.config.EmailRateLimiter
@@ -37,7 +38,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.mock
-import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
@@ -53,6 +53,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -98,7 +101,7 @@ class AuthControllerTest {
         SecurityConfig::class, JwtAuthFilter::class, JwtService::class, CurrentUserProvider::class,
         WebMvcConfig::class, TermsAcceptanceInterceptor::class, IpRateLimitInterceptor::class,
         GlobalExceptionHandler::class, AuthExceptionHandler::class, AuthController::class,
-        AuthService::class, EmailVerificationService::class, PasswordResetService::class,
+        AuthService::class, SessionService::class, EmailVerificationService::class, PasswordResetService::class,
         TermsService::class, UserLanguageService::class, PasswordEncoder::class,
     )
     class Config {
@@ -113,6 +116,12 @@ class AuthControllerTest {
 
         @Bean
         fun redisTemplate(redis: FakeRedis): StringRedisTemplate = redis.template
+
+        @Bean
+        fun fakeSessions() = FakeSessions()
+
+        @Bean
+        fun sessionRepository(sessions: FakeSessions): UserSessionRepository = sessions.repository
 
         @Bean
         fun limits() = Limits()
@@ -133,7 +142,6 @@ class AuthControllerTest {
     }
 
     @MockitoBean lateinit var users: UserRepository
-    @MockitoBean lateinit var refreshTokens: RefreshTokenRepository
     @MockitoBean lateinit var doctors: DoctorRepository
     @MockitoBean lateinit var cards: MedicalCardRepository
     @MockitoBean lateinit var events: EventPublisher
@@ -142,10 +150,10 @@ class AuthControllerTest {
     @MockitoBean lateinit var mail: MailService
 
     @Autowired lateinit var context: WebApplicationContext
-    @Autowired lateinit var jwt: JwtService
     @Autowired lateinit var encoder: PasswordEncoder
     @Autowired lateinit var redis: FakeRedis
     @Autowired lateinit var limits: Limits
+    @Autowired lateinit var sessions: FakeSessions
 
     private lateinit var mvc: MockMvc
     private val accounts = mutableMapOf<String, UserEntity>()
@@ -157,6 +165,7 @@ class AuthControllerTest {
     @BeforeEach
     fun setUp() {
         redis.clear()
+        sessions.rows.clear()
         limits.blocked.clear()
         mvc = MockMvcBuilders.webAppContextSetup(context).apply<DefaultMockMvcBuilder>(springSecurity()).build()
         accounts[email] = user
@@ -198,11 +207,19 @@ class AuthControllerTest {
     private fun login(password: String = TEST_PASSWORD, email: String = this.email) =
         send("login", "email" to email, "password" to password)
 
-    private fun storedRefreshToken(): String = signedToken(user.id!!, "refresh").also {
-        `when`(refreshTokens.findByUserIdAndHashedToken(user.id!!, sha256(it))).thenReturn(
-            RefreshTokenEntity(userId = user.id!!, expiresAt = Instant.now().plusSeconds(60), hashedToken = sha256(it))
-        )
+    /** Signs in and returns the access and refresh token. */
+    private fun signIn(password: String = TEST_PASSWORD, deviceId: UUID? = null): Pair<String, String> {
+        val data = JsonMapper.builder().build().readTree(
+            send("login", "email" to email, "password" to password, "deviceId" to deviceId)
+                .andExpect(status().isOk).body()
+        ).get("data")
+        return data.get("accessToken").asString() to data.get("refreshToken").asString()
     }
+
+    private fun refresh(token: String) = send("refresh", "refreshToken" to token)
+
+    private fun logout(token: String) =
+        mvc.perform(post("/api/auth/logout").header("Authorization", "Bearer $token"))
 
     private fun requestedResetCode(): String {
         send("forgot-password", "email" to email).andExpect(status().isOk)
@@ -286,41 +303,112 @@ class AuthControllerTest {
 
     @Test
     fun `unapproved doctor can neither sign in nor refresh`() {
+        val (_, refreshToken) = signIn()
         user.role = UserRole.DOCTOR
         user.doctor = DoctorEntity(licenseNumber = "L-1", user = user)
         login().failsWith(403, "DOCTOR_NOT_APPROVED")
-        send("refresh", "refreshToken" to storedRefreshToken()).failsWith(403, "DOCTOR_NOT_APPROVED")
+        refresh(refreshToken).failsWith(403, "DOCTOR_NOT_APPROVED")
     }
 
     @Test
-    fun `refresh accepts a stored refresh token only`() {
-        send("refresh", "refreshToken" to storedRefreshToken()).andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.accessToken").isNotEmpty)
-
-        val revoked = signedToken(user.id!!, "refresh", issuedAt = Instant.now().minusSeconds(7200))
-        listOf(revoked, jwt.generateAccessToken(user.id!!, user.role), "garbage").forEach {
-            send("refresh", "refreshToken" to it).failsWith(401, "INVALID_TOKEN")
+    fun `refresh accepts the current refresh token only`() {
+        val (access, first) = signIn()
+        refresh(first).andExpect(status().isOk).andExpect(jsonPath("$.data.accessToken").isNotEmpty)
+        listOf(first, access, "garbage", signedToken(user.id!!, "refresh", sessionId = null)).forEach {
+            refresh(it).failsWith(401, "INVALID_TOKEN")
         }
     }
 
-    @Test
-    fun `logout needs a valid access token`() {
-        mvc.perform(post("/api/auth/logout")).failsWith(401, "UNAUTHORIZED")
-        mvc.perform(
-            post("/api/auth/logout").header("Authorization", "Bearer ${jwt.generateRefreshToken(user.id!!, user.role)}")
-        ).failsWith(401, "UNAUTHORIZED")
-        verifyNoInteractions(refreshTokens, push)
+    private fun ResultActions.sessionIds(): List<String> = andExpect(status().isOk).let {
+        JsonMapper.builder().build().readTree(it.body()).get("data").values().map { s -> s.get("id").asString() }
+    }
 
-        mvc.perform(
-            post("/api/auth/logout").header("Authorization", "Bearer ${jwt.generateAccessToken(user.id!!, user.role)}")
-        ).andExpect(status().isOk)
-        verify(refreshTokens).deleteByUserId(user.id!!)
+    private fun withToken(request: MockHttpServletRequestBuilder, token: String) =
+        mvc.perform(request.header("Authorization", "Bearer $token"))
+
+    @Test
+    fun `a user sees their sessions and ends one of them`() {
+        val device = UUID.randomUUID()
+        send("login", "email" to email, "password" to TEST_PASSWORD, "deviceId" to device, "deviceName" to "Pixel 8")
+            .andExpect(status().isOk)
+        val phone = sessions.active.single()
+        val (access, _) = signIn()
+
+        val list = withToken(get("/api/auth/sessions"), access)
+            .andExpect(jsonPath("$.data[?(@.current == true)].id").value(sessions.active.last().id.toString()))
+            .andExpect(jsonPath("$.data[?(@.deviceName == 'Pixel 8')].id").value(phone.id.toString()))
+        assertEquals(sessions.active.map { it.id.toString() }.toSet(), list.sessionIds().toSet())
+        listOf(phone.refreshTokenHash, device.toString()).forEach { assertFalse(it in list.body()) }
+
+        withToken(delete("/api/auth/sessions/${phone.id}"), access).andExpect(status().isOk)
+        assertEquals(1, withToken(get("/api/auth/sessions"), access).sessionIds().size)
+        withToken(delete("/api/auth/sessions/${phone.id}"), access).failsWith(404, "SESSION_NOT_FOUND")
+    }
+
+    @Test
+    fun `ending the other sessions refuses their tokens at once`() {
+        val (oldAccess, oldRefresh) = signIn(deviceId = UUID.randomUUID())
+        val (access, _) = signIn(deviceId = UUID.randomUUID())
+
+        withToken(delete("/api/auth/sessions"), access).andExpect(status().isOk)
+        withToken(get("/api/auth/sessions"), oldAccess).andExpect(status().isUnauthorized)
+        refresh(oldRefresh).failsWith(401, "INVALID_TOKEN")
+        withToken(get("/api/auth/sessions"), access).andExpect(status().isOk)
+    }
+
+    @Test
+    fun `another user's session looks like an unknown one`() {
+        val (access, _) = signIn()
+        val now = Instant.now()
+        val foreign = UserSessionEntity(
+            id = UUID.randomUUID(), userId = UUID.randomUUID(), refreshTokenHash = "h", createdAt = now, expiresAt = now.plusSeconds(60)
+        )
+        sessions.rows[foreign.id] = foreign
+
+        listOf(foreign.id, UUID.randomUUID()).forEach {
+            withToken(delete("/api/auth/sessions/$it"), access).failsWith(404, "SESSION_NOT_FOUND")
+        }
+        assertTrue(foreign.isActive(Instant.now()))
+        withToken(delete("/api/auth/sessions/not-an-id"), access).andExpect(status().isBadRequest)
+    }
+
+    @Test
+    fun `sessions can't be seen or ended without signing in`() {
+        listOf(get("/api/auth/sessions"), delete("/api/auth/sessions"), delete("/api/auth/sessions/${UUID.randomUUID()}"))
+            .forEach { mvc.perform(it).andExpect(status().isUnauthorized) }
+    }
+
+    @Test
+    fun `a device name that is too long is refused`() {
+        assertEquals(
+            setOf("deviceName"),
+            send("login", "email" to email, "password" to TEST_PASSWORD, "deviceName" to "x".repeat(101)).invalidFields()
+        )
+    }
+
+    @Test
+    fun `invalid device ID is refused`() {
+        send("login", "email" to email, "password" to TEST_PASSWORD, "deviceId" to "my-phone")
+            .andExpect(status().isBadRequest)
+    }
+
+    @Test
+    fun `logout needs a valid access token and ends the session at once`() {
+        val (access, refreshToken) = signIn()
+        mvc.perform(post("/api/auth/logout")).failsWith(401, "UNAUTHORIZED")
+        logout(refreshToken).failsWith(401, "UNAUTHORIZED")
+        logout(signedToken(user.id!!, "access", sessionId = null)).failsWith(401, "UNAUTHORIZED")
+
+        logout(access).andExpect(status().isOk)
+        logout(access).failsWith(401, "UNAUTHORIZED")
+        refresh(refreshToken).failsWith(401, "INVALID_TOKEN")
     }
 
     // --- password reset ---
 
     @Test
-    fun `forgotten password is reset with the emailed code, which works once`() {
+    fun `forgotten password is reset with the emailed code, which works once and ends the sessions`() {
+        val (access, _) = signIn()
         val code = requestedResetCode()
         fun reset() = send(
             "reset-password",
@@ -329,6 +417,7 @@ class AuthControllerTest {
 
         send("verify-reset-code", "email" to email, "code" to code).andExpect(status().isOk)
         reset().andExpect(status().isOk)
+        logout(access).failsWith(401, "UNAUTHORIZED")
         login().failsWith(401, "INVALID_CREDENTIALS")
         login(password = newPassword).andExpect(status().isOk)
         reset().failsWith(400, "INVALID_RESET_CODE")

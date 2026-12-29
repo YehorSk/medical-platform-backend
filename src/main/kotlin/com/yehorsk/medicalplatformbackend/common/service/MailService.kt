@@ -74,7 +74,23 @@ class MailService(
         subjectKey = "email.password-changed.subject",
         variables = mapOf(
             "username" to username,
-            "changedAt" to CHANGED_AT_FORMAT.format(changedAt)
+            "changedAt" to TIME_FORMAT.format(changedAt)
+        )
+    )
+
+    fun sendNewSignInEmail(
+        email: String,
+        username: String,
+        signedInAt: Instant,
+        lang: UserLang
+    ) = send(
+        to = email,
+        lang = lang,
+        template = "new-sign-in",
+        subjectKey = "email.new-sign-in.subject",
+        variables = mapOf(
+            "username" to username,
+            "signedInAt" to TIME_FORMAT.format(signedInAt)
         )
     )
 
@@ -163,7 +179,7 @@ class MailService(
     private companion object {
         const val MAX_ATTEMPTS = 3
 
-        val CHANGED_AT_FORMAT: DateTimeFormatter =
+        val TIME_FORMAT: DateTimeFormatter =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC)
     }
 }
