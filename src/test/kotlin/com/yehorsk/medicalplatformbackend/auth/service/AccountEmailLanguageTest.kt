@@ -11,6 +11,7 @@ import com.yehorsk.medicalplatformbackend.common.infra.EventPublisher
 import com.yehorsk.medicalplatformbackend.common.service.MailService
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
 import com.yehorsk.medicalplatformbackend.notification.infra.NotificationUserEventListener
+import com.yehorsk.medicalplatformbackend.notification.service.PushNotificationService
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockingDetails
@@ -46,7 +47,7 @@ class AccountEmailLanguageTest {
 
     /** Passes the published events to the real listener and returns the languages of the emails it sends. */
     private fun emailLanguages(): List<UserLang> {
-        val listener = NotificationUserEventListener(mail, users)
+        val listener = NotificationUserEventListener(mail, users, mock(PushNotificationService::class.java))
         mockingDetails(events).invocations.flatMap { it.arguments.toList() }
             .filterIsInstance<UserEvent>().forEach(listener::handleUserEvent)
         assertEquals(UserLang.SK, user.lang, "the saved language must not change")

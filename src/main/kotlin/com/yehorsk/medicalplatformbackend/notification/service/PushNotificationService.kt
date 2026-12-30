@@ -163,6 +163,20 @@ class PushNotificationService(
         )
     }
 
+    /** Tells the user's other devices; the new one already knows. */
+    fun sendNewSignInNotification(userId: UserId, newSessionId: SessionId) {
+        notifyUsers(
+            userIds = listOf(userId),
+            title = localized("push.new-sign-in.title"),
+            message = localized("push.new-sign-in.body"),
+            type = NotificationType.NEW_SIGN_IN,
+            referenceId = newSessionId,
+            collapseKey = "sign-in-$newSessionId",
+            data = mapOf("sessionId" to newSessionId.toString()),
+            exceptSessionId = newSessionId
+        )
+    }
+
     fun sendAppointmentNotification(
         recipientId: UserId,
         appointmentId: AppointmentId,
@@ -201,7 +215,8 @@ class PushNotificationService(
         type: NotificationType,
         referenceId: UUID,
         collapseKey: String,
-        data: Map<String, String>
+        data: Map<String, String>,
+        exceptSessionId: SessionId? = null
     ) {
         val recipientIds = userIds.distinct()
         if (recipientIds.isEmpty()) return
@@ -229,10 +244,14 @@ class PushNotificationService(
 
             // Before the token lookup: desktop clients have no FCM token and rely on this alone
             eventPublisher.publishEvent(
-                UserNotificationEvent(userIds = listOf(userId), title = localTitle, body = localMessage, data = userData)
+                UserNotificationEvent(
+                    userIds = listOf(userId), title = localTitle, body = localMessage, data = userData,
+                    exceptSessionId = exceptSessionId
+                )
             )
 
             val recipients = tokenRepository.findByUserIdIn(listOf(userId))
+                .filter { exceptSessionId == null || it.sessionId != exceptSessionId }
                 .map(DeviceTokenEntity::toDeviceToken)
 
             if (recipients.isEmpty()) {

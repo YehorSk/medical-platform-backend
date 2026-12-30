@@ -4,6 +4,7 @@ import com.yehorsk.medicalplatformbackend.auth.database.repository.UserRepositor
 import com.yehorsk.medicalplatformbackend.common.domain.events.user.UserEvent
 import com.yehorsk.medicalplatformbackend.common.infra.MessageQueues
 import com.yehorsk.medicalplatformbackend.common.service.MailService
+import com.yehorsk.medicalplatformbackend.notification.service.PushNotificationService
 import org.slf4j.LoggerFactory
 import org.springframework.amqp.rabbit.annotation.RabbitListener
 import org.springframework.stereotype.Component
@@ -12,7 +13,8 @@ import java.time.Duration
 @Component
 class NotificationUserEventListener(
     private val mailService: MailService,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val pushNotificationService: PushNotificationService
 ) {
 
     private val logger = LoggerFactory.getLogger(javaClass)
@@ -49,11 +51,25 @@ class NotificationUserEventListener(
                     )
                 }
                 is UserEvent.PasswordChanged -> sendPasswordChangedEmail(event)
-                is UserEvent.SignedInOnNewDevice -> sendNewSignInEmail(event)
+                is UserEvent.SignedInOnNewDevice -> {
+                    // First, because email retries can take a while
+                    sendNewSignInPush(event)
+                    sendNewSignInEmail(event)
+                }
                 else -> Unit
             }
         } catch (e: Exception) {
             logger.error("Failed to handle user event {} ({}): {}", event.eventId, event.eventKey, e.javaClass.simpleName)
+        }
+    }
+
+    // Has its own error handling, so that a failed push can't stop the email
+    private fun sendNewSignInPush(event: UserEvent.SignedInOnNewDevice) {
+        if (!event.otherDevicesSignedIn) return
+        try {
+            pushNotificationService.sendNewSignInNotification(event.userId, event.sessionId)
+        } catch (e: Exception) {
+            logger.error("Failed to send new-sign-in push for event {}: {}", event.eventId, e.javaClass.simpleName)
         }
     }
 

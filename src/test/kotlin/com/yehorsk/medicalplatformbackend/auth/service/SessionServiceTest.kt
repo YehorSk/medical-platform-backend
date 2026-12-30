@@ -120,6 +120,16 @@ class SessionServiceTest {
     }
 
     @Test
+    fun `the sign-in event names the new session and whether another device is signed in`() {
+        val first = start(patient, UUID.randomUUID())
+        val second = start(patient, UUID.randomUUID())
+        assertEquals(
+            listOf(first.id to false, second.id to true),
+            callsTo(events, "publishAfterCommit").map { (it.single() as UserEvent.SignedInOnNewDevice).run { sessionId to otherDevicesSignedIn } }
+        )
+    }
+
+    @Test
     fun `a login without a device ID is always emailed`() {
         repeat(2) { start(patient) }
         assertEquals(listOf(patient.id, patient.id), emails())

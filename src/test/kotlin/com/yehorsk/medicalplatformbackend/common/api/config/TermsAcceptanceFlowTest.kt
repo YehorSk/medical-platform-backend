@@ -179,7 +179,7 @@ class TermsAcceptanceFlowTest {
             mvc.perform(
                 post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(
                     """{"email":"new@example.com","password":"Tr1cky-Horse!","passwordConfirm":"Tr1cky-Horse!",
-                        "firstName":"New","lastName":"User","phone":"123","role":"PATIENT"$terms}"""
+                        "firstName":"New","lastName":"User","phone":"123","role":"PATIENT","gender":"FEMALE"$terms}"""
                 )
             )
                 .andExpect(status().`is`(422))

@@ -5,6 +5,7 @@ import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordId
 import com.yehorsk.medicalplatformbackend.common.domain.type.AppointmentId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.common.i18n.LocalizedText
+import com.yehorsk.medicalplatformbackend.medical_card.database.entity.Gender
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.AttachmentKind
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.AttachmentStatus
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.BodyPartSelection
@@ -77,6 +78,7 @@ data class MedicalRecordDetailsResponseDto(
     val doctorId: UserId,
     val doctorName: String,
     val patientId: UserId?,
+    val patientGender: Gender?,
     val appointmentId: AppointmentId?,
     val createdAt: Instant,
     val updatedAt: Instant?,

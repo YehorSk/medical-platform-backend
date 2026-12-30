@@ -10,6 +10,7 @@ import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.common.util.JwtService
 import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
 import com.yehorsk.medicalplatformbackend.doctor.database.repository.DoctorRepository
+import com.yehorsk.medicalplatformbackend.medical_card.database.entity.Gender
 import com.yehorsk.medicalplatformbackend.medical_card.database.repository.MedicalCardRepository
 import jakarta.validation.Validation
 import org.mockito.ArgumentMatchers.any
@@ -63,6 +64,7 @@ class RegistrationTermsTest {
         email = email, password = password, passwordConfirm = password,
         firstName = "Jane", lastName = "Doe", phone = "123", role = role,
         licenseNumber = if (role.equals("DOCTOR", ignoreCase = true)) "L-1" else null,
+        gender = if (role == "PATIENT") Gender.FEMALE else null,
         termsAccepted = accepted
     )
 

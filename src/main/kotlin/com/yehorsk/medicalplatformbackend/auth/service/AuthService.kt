@@ -93,6 +93,9 @@ class AuthService(
         }
 
         val medicalCard = MedicalCardEntity()
+        if (user.role == UserRole.PATIENT) {
+            request.gender?.let { medicalCard.gender = it }
+        }
         userRepository.save(user)
         medicalCard.patient = user
         medicalCardRepository.save(medicalCard)

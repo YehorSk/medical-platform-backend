@@ -1,16 +1,17 @@
 package com.yehorsk.medicalplatformbackend.export.service.pdf
 
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.BodyPart
-import com.yehorsk.medicalplatformbackend.medical_records.database.entity.BodyRegion
 
 /**
- * SVG path data for every tappable body region, in the 596x1137 viewBox of the anatomy SVGs
+ * SVG path data for every tappable body region of the male (default) body, in the 596x1137 viewBox of the anatomy SVGs
  * (resources/pdf/body/front.svg, back.svg).
  *
  * Converted one-to-one from the mobile client's hit regions so the PDF highlights exactly what the doctor tapped:
  *   medical-platform-mobile/shared/.../feature/medical/presentation/common/body/FrontBodyMapped.kt
  *   medical-platform-mobile/shared/.../feature/medical/presentation/common/body/BackBodyMapped.kt
  * If a region changes in the client, change it here too.
+ *
+ * The female outlines are not here: BodySchemaRenderer reads them from the named paths in *-female.svg.
  *
  * Note: the client's BACK regions reuse the FRONT left/right coordinates (patient's left is on the viewer's right
  * in both views). Kept as-is so the PDF matches the app; fix both places together.
@@ -78,9 +79,4 @@ internal object BodySchemaPaths {
         BodyPart.RIGHT_SOLE to "M253 1119 C235.1 1110.1 225.8 1111.4 210.5 1126 C210.6 1129.4 211.3 1131.1 216 1132.5 C227.9 1134.1 234.1 1134.2 244.5 1132 C251.6 1128.3 253.1 1125.3 253 1119 Z",
         BodyPart.RIGHT_WRIST to "M91 519.5 L55 503 C52.3 508.1 51 516 48 516 C45 516 86 533 86 533 L91 519.5 Z",
     )
-
-    fun pathFor(part: BodyPart, region: BodyRegion): String? = when (region) {
-        BodyRegion.FRONT -> front[part]
-        BodyRegion.BACK -> back[part]
-    }
 }

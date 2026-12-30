@@ -46,15 +46,15 @@ class SessionService(
         val userId = user.id!!
         sessionRepository.lockUser(userId)
         val now = Instant.now()
+        val sessionId = UUID.randomUUID()
+        val active = sessionRepository.findActive(userId, now)
 
         if (deviceId != null && sessionRepository.existsByUserIdAndDeviceId(userId, deviceId)) {
-            val sameDevice = sessionRepository.findActive(userId, now).filter { it.deviceId == deviceId }
-            end(sameDevice, SessionEndReason.SAME_DEVICE_LOGIN, now)
+            end(active.filter { it.deviceId == deviceId }, SessionEndReason.SAME_DEVICE_LOGIN, now)
         } else {
-            eventPublisher.publishAfterCommit(UserEvent.SignedInOnNewDevice(userId))
+            eventPublisher.publishAfterCommit(UserEvent.SignedInOnNewDevice(userId, sessionId, active.isNotEmpty()))
         }
 
-        val sessionId = UUID.randomUUID()
         val tokens = issueTokens(user, sessionId)
         sessionRepository.save(
             UserSessionEntity(

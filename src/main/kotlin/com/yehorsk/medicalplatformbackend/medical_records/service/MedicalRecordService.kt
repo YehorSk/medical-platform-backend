@@ -166,6 +166,7 @@ class MedicalRecordService(
             doctorId = record.doctor.id!!,
             doctorName = record.doctor.displayName(),
             patientId = record.medicalCard.patient?.id,
+            patientGender = record.medicalCard.gender,
             appointmentId = record.appointment?.id,
             createdAt = record.createdAt,
             updatedAt = record.updatedAt,

@@ -8,6 +8,7 @@ import com.yehorsk.medicalplatformbackend.notification.infra.database.model.Devi
 import com.yehorsk.medicalplatformbackend.notification.infra.database.model.PlatformEntity
 import com.yehorsk.medicalplatformbackend.notification.infra.notifications.model.PushNotification
 import com.yehorsk.medicalplatformbackend.notification.infra.notifications.model.PushNotificationSendResult
+import com.yehorsk.medicalplatformbackend.notification.infra.notifications.model.UserNotificationEvent
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
@@ -26,18 +27,20 @@ class PushNotificationDeviceTest {
         `when`(it.save(any(DeviceTokenEntity::class.java))).thenAnswer { call -> call.getArgument(0) }
     }
 
+    private val live = mutableListOf<UserNotificationEvent>()
+
     // Every push fails for now, so all of them are kept for another attempt
     private val firebase = mock(FirebaseNotificationService::class.java) { call ->
         val push = call.arguments.firstOrNull() as? PushNotification
         push?.let { PushNotificationSendResult(emptyList(), it.recipients, emptyList()) } ?: true
     }
     private val service = PushNotificationService(
-        devices, firebase, ApplicationEventPublisher { }, mock(NotificationHistoryService::class.java),
+        devices, firebase, ApplicationEventPublisher { live += it as UserNotificationEvent }, mock(NotificationHistoryService::class.java),
         mock(UserRepository::class.java), testMessageSource()
     )
 
-    private fun device(token: String, owner: UUID = userId) =
-        DeviceTokenEntity(userId = owner, sessionId = sessionId, token = token, platform = PlatformEntity.ANDROID)
+    private fun device(token: String, owner: UUID = userId, session: UUID = sessionId) =
+        DeviceTokenEntity(userId = owner, sessionId = session, token = token, platform = PlatformEntity.ANDROID)
 
     /** Makes every waiting push due now. */
     private fun retryNow() {
@@ -63,6 +66,18 @@ class PushNotificationDeviceTest {
         retryNow()
 
         assertEquals(listOf(listOf("kept", "signed-out"), listOf("kept")), attempts())
+    }
+
+    @Test
+    fun `a new sign-in is pushed to the other devices only, also on a retry`() {
+        val newSession = UUID.randomUUID()
+        `when`(devices.findByUserIdIn(listOf(userId))).thenReturn(listOf(device("old"), device("new", session = newSession)))
+        service.sendNewSignInNotification(userId, newSession)
+        retryNow()
+
+        assertEquals(listOf(listOf("old"), listOf("old")), attempts())
+        assertEquals(newSession, live.single().exceptSessionId)
+        assertEquals(mapOf("type" to "NEW_SIGN_IN", "sessionId" to newSession.toString()), live.single().data)
     }
 
     @Test

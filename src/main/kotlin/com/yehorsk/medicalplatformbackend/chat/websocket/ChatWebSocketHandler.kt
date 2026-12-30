@@ -243,13 +243,15 @@ class ChatWebSocketHandler(
             )
         )
 
-        sendToUsers(event.userIds, json)
+        sendToUsers(event.userIds, json, event.exceptSessionId)
     }
 
-    private fun sendToUsers(userIds: Collection<UserId>, json: String) {
+    private fun sendToUsers(userIds: Collection<UserId>, json: String, exceptSessionId: SessionId? = null) {
         userIds.distinct().forEach { userId ->
-            userToSessions[userId]?.forEach { sessionId ->
-                sessions[sessionId]?.session?.let { sendSafely(it, json) }
+            userToSessions[userId]?.forEach { socketId ->
+                sessions[socketId]
+                    ?.takeIf { exceptSessionId == null || it.sessionId != exceptSessionId }
+                    ?.let { sendSafely(it.session, json) }
             }
         }
     }

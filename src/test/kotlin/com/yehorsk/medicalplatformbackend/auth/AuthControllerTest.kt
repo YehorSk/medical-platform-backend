@@ -200,7 +200,7 @@ class AuthControllerTest {
         *(mapOf<String, Any?>(
             "email" to "new@example.com", "password" to TEST_PASSWORD, "passwordConfirm" to TEST_PASSWORD,
             "firstName" to "Nina", "lastName" to "Novak", "phone" to "+421900123456", "role" to "PATIENT",
-            "termsAccepted" to true
+            "gender" to "FEMALE", "termsAccepted" to true
         ) + changes).toList().toTypedArray()
     )
 
@@ -241,6 +241,14 @@ class AuthControllerTest {
     }
 
     @Test
+    fun `gender is required for patients in any letter case but not for doctors`() {
+        assertEquals(setOf("gender"), register("role" to "patient", "gender" to null).invalidFields())
+        register("gender" to "MALE").andExpect(status().isOk)
+        register("email" to "doctor@example.com", "role" to "DOCTOR", "licenseNumber" to "L-1", "gender" to null)
+            .andExpect(status().isOk)
+    }
+
+    @Test
     fun `invalid registrations are rejected before reaching the service`() {
         mapOf(
             ("email" to "nope") to "email",
@@ -250,6 +258,8 @@ class AuthControllerTest {
             ("lastName" to "") to "lastName",
             ("phone" to "") to "phone",
             ("role" to "ADMIN") to "role",
+            ("gender" to null) to "gender",
+            ("gender" to "UNKNOWN") to "gender",
             ("termsAccepted" to false) to "termsAccepted",
         ).forEach { (change, field) ->
             assertTrue(field in register(change).invalidFields(), field)

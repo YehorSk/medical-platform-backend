@@ -30,6 +30,7 @@ import com.yehorsk.medicalplatformbackend.common.util.PasswordEncoder
 import com.yehorsk.medicalplatformbackend.doctor.database.repository.DoctorRepository
 import com.yehorsk.medicalplatformbackend.doctor.exceptions.types.DoctorAlreadyExistException
 import com.yehorsk.medicalplatformbackend.doctor.exceptions.types.DoctorNotApprovedException
+import com.yehorsk.medicalplatformbackend.medical_card.database.entity.Gender
 import com.yehorsk.medicalplatformbackend.medical_card.database.entity.MedicalCardEntity
 import com.yehorsk.medicalplatformbackend.medical_card.database.repository.MedicalCardRepository
 import org.mockito.ArgumentMatchers.any
@@ -91,11 +92,12 @@ class AuthServiceTest {
     // --- register ---
 
     private fun request(
-        role: String = "PATIENT", license: String? = null, password: String = TEST_PASSWORD, lang: UserLang? = null
+        role: String = "PATIENT", license: String? = null, password: String = TEST_PASSWORD, lang: UserLang? = null,
+        gender: Gender? = Gender.FEMALE
     ) = RegisterRequestDto(
         email = "new@example.com", password = password, passwordConfirm = password, firstName = "Nina",
         lastName = "Novak", phone = "+421900123456", role = role, licenseNumber = license, termsAccepted = true,
-        lang = lang
+        lang = lang, gender = gender
     )
 
     private fun register(request: RegisterRequestDto = request(), acceptLanguage: String? = null): UserEntity {
@@ -121,6 +123,18 @@ class AuthServiceTest {
         assertTrue(encoder.matches(TEST_PASSWORD, user.hashedPassword))
         assertSame(user, (callsTo(cards, "save").single().single() as MedicalCardEntity).patient)
         verify(audit).recordAfterCommit(newUserId, AuditLogAction.REGISTERED, "role=PATIENT")
+    }
+
+    @Test
+    fun `gender is saved on the patient's card but ignored for a doctor`() {
+        fun savedGender() = (callsTo(cards, "save").last().single() as MedicalCardEntity).gender
+
+        listOf(Gender.MALE, Gender.FEMALE).forEach {
+            register(request(gender = it))
+            assertEquals(it, savedGender())
+        }
+        register(request(role = "doctor", license = "L-9", gender = Gender.MALE))
+        assertEquals(Gender.UNKNOWN, savedGender())
     }
 
     @Test

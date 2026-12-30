@@ -1,6 +1,7 @@
 package com.yehorsk.medicalplatformbackend.export.service.pdf
 
 import com.yehorsk.medicalplatformbackend.common.pdf.PdfRenderService
+import com.yehorsk.medicalplatformbackend.medical_card.database.entity.Gender
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.BodyPart
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.BodyPartSelection
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.BodyRegion
@@ -16,6 +17,8 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -45,6 +48,7 @@ class PdfRenderingTest {
         title: String,
         parts: Set<BodyPartSelection>,
         diagnosis: String = "Syndróm bolestivého kolena, ľavé koleno (čž)",
+        gender: Gender = Gender.MALE,
     ) = PdfRecordView(
         title = title, typeLabel = "Visit", typeKey = "visit",
         dateCaption = "Visit date", date = "12 Dec 2026", time = "10:30", updatedAt = null,
@@ -53,8 +57,8 @@ class PdfRenderingTest {
         description = "Pain on the front of the left knee for three weeks, worse when climbing stairs.",
         recommendations = "Reduce running for four weeks.\nPhysiotherapy twice a week.\nFollow-up in six weeks.",
         bodyPartLabels = parts.map(PdfLabels::bodyPart),
-        frontSchemaSvg = bodySchema.render(parts, BodyRegion.FRONT),
-        backSchemaSvg = bodySchema.render(parts, BodyRegion.BACK),
+        frontSchemaSvg = bodySchema.render(parts, BodyRegion.FRONT, gender),
+        backSchemaSvg = bodySchema.render(parts, BodyRegion.BACK, gender),
         attachments = listOf(PdfAttachmentView("Image", "12 Dec 2026, 10:42")),
     )
 
@@ -103,9 +107,44 @@ class PdfRenderingTest {
     fun `body schema only highlights the side that has selections`() {
         val frontOnly = setOf(BodyPartSelection(BodyPart.CHEST, BodyRegion.FRONT))
 
-        assertTrue(bodySchema.render(frontOnly, BodyRegion.FRONT)!!.contains("#4FC3F7"))
-        assertNull(bodySchema.render(frontOnly, BodyRegion.BACK))
+        assertTrue(bodySchema.render(frontOnly, BodyRegion.FRONT, Gender.MALE)!!.contains("#4FC3F7"))
+        assertNull(bodySchema.render(frontOnly, BodyRegion.BACK, Gender.MALE))
         // CHEST has no shape on the back view: nothing to draw, still listed as text by the template
-        assertNull(bodySchema.render(setOf(BodyPartSelection(BodyPart.CHEST, BodyRegion.BACK)), BodyRegion.BACK))
+        assertNull(bodySchema.render(setOf(BodyPartSelection(BodyPart.CHEST, BodyRegion.BACK)), BodyRegion.BACK, Gender.MALE))
     }
+
+    @Test
+    fun `female patient gets the female body, unknown gender the default one`() {
+        for (side in BodyRegion.entries) {
+            val female = bodySchema.render(kneeParts, side, Gender.FEMALE)
+            val male = bodySchema.render(kneeParts, side, Gender.MALE)
+            assertNotNull(female)
+            assertNotEquals(male, female)
+            assertEquals(male, bodySchema.render(kneeParts, side, Gender.UNKNOWN))
+        }
+    }
+
+    @Test
+    fun `female body can highlight the same parts as the male one, each with its own outline`() {
+        for (side in BodyRegion.entries) for (part in BodyPart.entries) {
+            val selection = setOf(BodyPartSelection(part, side))
+            val male = bodySchema.render(selection, side, Gender.MALE)
+            val female = bodySchema.render(selection, side, Gender.FEMALE)
+
+            assertEquals(male == null, female == null, "$part $side")
+            if (male != null) assertNotEquals(highlight(male), highlight(female!!), "$part $side")
+        }
+    }
+
+    @Test
+    fun `record of a female patient renders`() {
+        val document = recordDocument().copy(record = record("Knee pain", kneeParts, gender = Gender.FEMALE))
+        assertContains(render(document, "record-female"), "Left knee (front)")
+
+        // Every region at once, to check by eye that the highlights line up with the drawing
+        val all = BodyRegion.entries.flatMap { side -> BodyPart.entries.map { BodyPartSelection(it, side) } }.toSet()
+        render(recordDocument().copy(record = record("All parts", all, gender = Gender.FEMALE)), "record-female-all-parts")
+    }
+
+    private fun highlight(svg: String) = Regex("<path d=\"([^\"]+)\" fill=\"#4FC3F7\"").find(svg)!!.groupValues[1]
 }

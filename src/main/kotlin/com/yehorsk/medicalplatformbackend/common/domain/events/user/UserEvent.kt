@@ -2,6 +2,7 @@ package com.yehorsk.medicalplatformbackend.common.domain.events.user
 
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserLang
 import com.yehorsk.medicalplatformbackend.common.domain.events.MedConnectEvent
+import com.yehorsk.medicalplatformbackend.common.domain.type.SessionId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import java.time.Instant
 import java.util.UUID
@@ -58,6 +59,9 @@ sealed class UserEvent(
     // A login on a device the account has no stored session for. No personal data; the listener loads the email address itself
     data class SignedInOnNewDevice(
         val userId: UserId,
+        val sessionId: SessionId,
+        // False if there is no other device a push could reach
+        val otherDevicesSignedIn: Boolean,
         override val eventKey: String = UserEventConstants.USER_SIGNED_IN_ON_NEW_DEVICE
     ): UserEvent(), MedConnectEvent
 }

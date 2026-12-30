@@ -66,8 +66,8 @@ class ExportPdfModelFactory(
             bodyPartLabels = record.bodyParts
                 .sortedWith(compareBy({ it.bodyRegion }, { it.bodyPart }))
                 .map(PdfLabels::bodyPart),
-            frontSchemaSvg = bodySchemaRenderer.render(record.bodyParts, BodyRegion.FRONT),
-            backSchemaSvg = bodySchemaRenderer.render(record.bodyParts, BodyRegion.BACK),
+            frontSchemaSvg = bodySchemaRenderer.render(record.bodyParts, BodyRegion.FRONT, record.medicalCard.gender),
+            backSchemaSvg = bodySchemaRenderer.render(record.bodyParts, BodyRegion.BACK, record.medicalCard.gender),
             attachments = attachments.map {
                 PdfAttachmentView(
                     kindLabel = PdfLabels.attachmentKind(AttachmentKind.of(it.contentType)),

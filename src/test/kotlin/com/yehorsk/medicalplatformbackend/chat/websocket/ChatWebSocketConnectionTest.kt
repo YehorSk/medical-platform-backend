@@ -1,12 +1,14 @@
 package com.yehorsk.medicalplatformbackend.chat.websocket
 
 import com.yehorsk.medicalplatformbackend.common.i18n.testMessageSource
+import com.yehorsk.medicalplatformbackend.auth.callsTo
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
 import com.yehorsk.medicalplatformbackend.auth.service.SessionService
 import com.yehorsk.medicalplatformbackend.auth.service.SessionsEndedEvent
 import com.yehorsk.medicalplatformbackend.auth.service.TermsService
 import com.yehorsk.medicalplatformbackend.chat.service.MessageService
 import com.yehorsk.medicalplatformbackend.common.util.JwtService
+import com.yehorsk.medicalplatformbackend.notification.infra.notifications.model.UserNotificationEvent
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
@@ -20,6 +22,7 @@ import org.springframework.web.socket.WebSocketSession
 import tools.jackson.databind.json.JsonMapper
 import java.util.UUID
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class ChatWebSocketConnectionTest {
 
@@ -64,6 +67,19 @@ class ChatWebSocketConnectionTest {
     @Test
     fun `connection with an ended session is closed`() {
         verify(connect(active = false)).close(ended)
+    }
+
+    @Test
+    fun `a notification can leave out one session`() {
+        val newSession = UUID.randomUUID()
+        val old = connect()
+        val new = connect(sid = newSession)
+        listOf(old, new).forEach { `when`(it.isOpen).thenReturn(true) }
+
+        handler.onUserNotification(UserNotificationEvent(listOf(userId), "t", "b", emptyMap(), exceptSessionId = newSession))
+        assertEquals(listOf(1, 0), listOf(old, new).map { callsTo(it, "sendMessage").size })
+        handler.onUserNotification(UserNotificationEvent(listOf(userId), "t", "b", emptyMap()))
+        assertEquals(listOf(2, 1), listOf(old, new).map { callsTo(it, "sendMessage").size })
     }
 
     @Test
