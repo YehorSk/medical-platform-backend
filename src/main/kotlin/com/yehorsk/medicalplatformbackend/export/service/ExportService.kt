@@ -1,5 +1,7 @@
 package com.yehorsk.medicalplatformbackend.export.service
 
+import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordStatus
+import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.MedicalRecordEnteredInErrorException
 import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
@@ -66,6 +68,14 @@ class ExportService(
                 "Attempted to export medical record $recordId without access"
             )
             throw ExportTargetNotFoundException()
+        }
+
+        if (record.status == MedicalRecordStatus.ENTERED_IN_ERROR) {
+            auditLogService.record(
+                user, card, AuditLogAction.EXPORT_REQUESTED, AuditSubject.PDF_EXPORT, AuditLogOutcome.FAILED,
+                "Attempted to export medical record $recordId, which was entered in error"
+            )
+            throw MedicalRecordEnteredInErrorException()
         }
 
         exportJobRepository.findRecordExports(user.id!!, recordId, ExportStatus.PENDING).firstOrNull()

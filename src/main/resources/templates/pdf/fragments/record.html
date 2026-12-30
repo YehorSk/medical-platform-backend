@@ -11,7 +11,7 @@
       dateCaption      "Visit date" (appointment date) or "Created" (no appointment)
       date             e.g. "12 Dec 2026"
       time             e.g. "10:30"
-      updatedAt        nullable, only set when the record was changed after creation
+      correctedAt      nullable, only set when the record was corrected
       doctorName, doctorSpecialization (nullable),
       diagnosis, description, recommendations (may be blank),
       bodyPartLabels   List<String>
@@ -47,11 +47,11 @@
                     <span class="k">Specialization</span>
                     <span class="v" th:text="${record.doctorSpecialization ?: '—'}">Orthopedics</span>
                 </td>
-                <td th:if="${record.updatedAt != null}">
-                    <span class="k">Last updated</span>
-                    <span class="v" th:text="${record.updatedAt}">14 Dec 2026, 09:12</span>
+                <td th:if="${record.correctedAt != null}">
+                    <span class="k">Corrected on</span>
+                    <span class="v" th:text="${record.correctedAt}">14 Dec 2026, 09:12</span>
                 </td>
-                <td th:unless="${record.updatedAt != null}"></td>
+                <td th:unless="${record.correctedAt != null}"></td>
             </tr>
         </table>
 

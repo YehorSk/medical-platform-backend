@@ -51,7 +51,7 @@ class PdfRenderingTest {
         gender: Gender = Gender.MALE,
     ) = PdfRecordView(
         title = title, typeLabel = "Visit", typeKey = "visit",
-        dateCaption = "Visit date", date = "12 Dec 2026", time = "10:30", updatedAt = null,
+        dateCaption = "Visit date", date = "12 Dec 2026", time = "10:30", correctedAt = null,
         doctorName = "MUDr. Jana Nováková", doctorSpecialization = "Orthopedics",
         diagnosis = diagnosis,
         description = "Pain on the front of the left knee for three weeks, worse when climbing stairs.",

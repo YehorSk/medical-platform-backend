@@ -1,5 +1,14 @@
 package com.yehorsk.medicalplatformbackend.medical_records.controller
 
+import com.yehorsk.medicalplatformbackend.common.i18n.localized
+import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
+import com.yehorsk.medicalplatformbackend.medical_records.service.MedicalRecordCorrectionService
+import com.yehorsk.medicalplatformbackend.medical_records.service.dto.request.CorrectMedicalRecordRequestDto
+import com.yehorsk.medicalplatformbackend.medical_records.service.dto.request.MarkEnteredInErrorRequestDto
+import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.MedicalRecordStateDto
+import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.MedicalRecordVersionDetailsDto
+import com.yehorsk.medicalplatformbackend.medical_records.service.dto.response.MedicalRecordVersionSummaryDto
+import org.springframework.web.bind.annotation.PutMapping
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordAttachmentId
 import com.yehorsk.medicalplatformbackend.auth.service.dto.response.PagedResponseDto
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordId
@@ -38,6 +47,7 @@ import java.util.concurrent.TimeUnit
 class MedicalRecordController(
     private val medicalRecordService: MedicalRecordService,
     private val attachmentService: MedicalRecordAttachmentService,
+    private val correctionService: MedicalRecordCorrectionService,
 ) {
 
     @PostMapping(consumes = [MediaType.APPLICATION_JSON_VALUE])
@@ -93,6 +103,40 @@ class MedicalRecordController(
     ): MedicalRecordDetailsResponseDto {
         return medicalRecordService.getMedicalRecord(recordId)
     }
+
+    // Keeps the old version, see MedicalRecordCorrectionService
+    @PutMapping("/{recordId}")
+    @PreAuthorize("hasRole('DOCTOR')")
+    fun correctMedicalRecord(
+        @PathVariable recordId: MedicalRecordId,
+        @Valid @RequestBody request: CorrectMedicalRecordRequestDto
+    ): ApiResponseWithData<MedicalRecordStateDto> =
+        ApiResponseWithData(correctionService.correct(recordId, request), localized("medical-record.corrected"))
+
+    @PostMapping("/{recordId}/entered-in-error")
+    @PreAuthorize("hasRole('DOCTOR')")
+    fun markEnteredInError(
+        @PathVariable recordId: MedicalRecordId,
+        @Valid @RequestBody request: MarkEnteredInErrorRequestDto
+    ): ApiResponseWithData<MedicalRecordStateDto> =
+        ApiResponseWithData(
+            correctionService.markEnteredInError(recordId, request), localized("medical-record.entered-in-error")
+        )
+
+    @GetMapping("/{recordId}/versions")
+    @PreAuthorize("hasAnyRole('PATIENT', 'DOCTOR')")
+    fun getVersions(
+        @PathVariable recordId: MedicalRecordId
+    ): ApiResponseWithData<List<MedicalRecordVersionSummaryDto>> =
+        ApiResponseWithData(correctionService.getVersions(recordId))
+
+    @GetMapping("/{recordId}/versions/{number}")
+    @PreAuthorize("hasAnyRole('PATIENT', 'DOCTOR')")
+    fun getVersion(
+        @PathVariable recordId: MedicalRecordId,
+        @PathVariable number: Int
+    ): ApiResponseWithData<MedicalRecordVersionDetailsDto> =
+        ApiResponseWithData(correctionService.getVersion(recordId, number))
 
     @PostMapping("/{recordId}/attachments", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     @PreAuthorize("hasRole('DOCTOR')")

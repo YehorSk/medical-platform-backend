@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.common.infra
 
+import com.yehorsk.medicalplatformbackend.common.domain.events.medical_record.MedicalRecordEventConstants
 import com.yehorsk.medicalplatformbackend.common.domain.events.MedConnectEvent
 import com.yehorsk.medicalplatformbackend.common.domain.events.appointment.AppointmentEventConstants
 import com.yehorsk.medicalplatformbackend.common.domain.events.attachment.AttachmentEventConstants
@@ -156,6 +157,30 @@ class RabbitMqConfig {
             .bind(notificationAttachmentEventsQueue)
             .to(attachmentExchange)
             .with(AttachmentEventConstants.ATTACHMENT_SCAN_FAILED)
+    }
+
+    @Bean
+    fun medicalRecordExchange() = TopicExchange(
+        MedicalRecordEventConstants.MEDICAL_RECORD_EXCHANGE,
+        true,
+        false
+    )
+
+    @Bean
+    fun notificationMedicalRecordEventsQueue() = Queue(
+        MessageQueues.NOTIFICATION_MEDICAL_RECORD_EVENTS,
+        true
+    )
+
+    @Bean
+    fun notificationMedicalRecordEventsBinding(
+        notificationMedicalRecordEventsQueue: Queue,
+        medicalRecordExchange: TopicExchange,
+    ): Binding {
+        return BindingBuilder
+            .bind(notificationMedicalRecordEventsQueue)
+            .to(medicalRecordExchange)
+            .with("medical_record.*")
     }
 
     @Bean

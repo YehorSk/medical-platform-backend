@@ -12,7 +12,7 @@ data class PdfRecordView(
     val dateCaption: String,
     val date: String,
     val time: String,
-    val updatedAt: String?,
+    val correctedAt: String?,
     val doctorName: String,
     val doctorSpecialization: String?,
     val diagnosis: String,

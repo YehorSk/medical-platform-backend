@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.medical_records.database.repository.specification
 
+import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordStatus
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalCardId
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordAttachmentId
@@ -36,6 +37,11 @@ object MedicalRecordSpecification {
             cb.equal(root.get<UserEntity>("doctor").get<UserId>("id"), doctorId)
         }
     }
+
+    fun notEnteredInError(): Specification<MedicalRecordEntity> =
+        Specification { root, _, cb ->
+            cb.notEqual(root.get<MedicalRecordStatus>("status"), MedicalRecordStatus.ENTERED_IN_ERROR)
+        }
 
     fun hasTypes(types: List<MedicalRecordType>?): Specification<MedicalRecordEntity>? {
         if (types.isNullOrEmpty()) return null
@@ -102,6 +108,7 @@ object MedicalRecordSpecification {
             hasDoctor(request.doctorId),
             createdBetween(request.from, request.to),
             hasAttachments(request.hasAttachments),
+            if (request.includeEnteredInError) null else notEnteredInError(),
         )
         return Specification.allOf(specifications)
     }

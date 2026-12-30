@@ -82,6 +82,28 @@ class MedicalRecordEntity(
     @Column(name = "type", nullable = false)
     var type: MedicalRecordType,
 
+    @Column(name = "version_number", nullable = false)
+    var versionNumber: Int = 1,
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 30)
+    var status: MedicalRecordStatus = MedicalRecordStatus.ACTIVE,
+
+    // When the current version replaced the previous one; null if the record was never corrected
+    @Column(name = "corrected_at")
+    var correctedAt: Instant? = null,
+
+    @Column(name = "entered_in_error_at")
+    var enteredInErrorAt: Instant? = null,
+
+    @Column(name = "error_reason", length = 500)
+    var errorReason: String? = null,
+
+    // Set instead of [appointment] once the record is entered in error, so the appointment can get a new record
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "original_appointment_id")
+    var originalAppointment: AppointmentEntity? = null,
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     var createdAt: Instant = Instant.now(),
@@ -97,6 +119,11 @@ class MedicalRecordEntity(
     fun removeBodyPart(bodyPart: BodyPart, bodyRegion: BodyRegion) {
         bodyParts.removeIf { it.bodyPart == bodyPart && it.bodyRegion == bodyRegion }
     }
+}
+
+enum class MedicalRecordStatus {
+    ACTIVE,
+    ENTERED_IN_ERROR
 }
 
 enum class MedicalRecordType {

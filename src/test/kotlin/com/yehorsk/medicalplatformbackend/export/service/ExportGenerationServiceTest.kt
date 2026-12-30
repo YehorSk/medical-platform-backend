@@ -18,6 +18,7 @@ import com.yehorsk.medicalplatformbackend.export.service.pdf.PdfPatientView
 import com.yehorsk.medicalplatformbackend.export.service.pdf.PdfRecordView
 import com.yehorsk.medicalplatformbackend.export.service.pdf.RecordPdfDocument
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.AccessStatus
+import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordStatus
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyMap
 import org.mockito.ArgumentMatchers.anyString
@@ -66,11 +67,39 @@ class ExportGenerationServiceTest {
         patient = PdfPatientView("Peter Test", "PT", null),
         record = PdfRecordView(
             title = "Visit", typeLabel = "Visit", typeKey = "visit", dateCaption = "Visit date",
-            date = "12 Dec 2026", time = "10:30", updatedAt = null, doctorName = "MUDr. Test",
+            date = "12 Dec 2026", time = "10:30", correctedAt = null, doctorName = "MUDr. Test",
             doctorSpecialization = null, diagnosis = "", description = "", recommendations = "",
             bodyPartLabels = emptyList(), frontSchemaSvg = null, backSchemaSvg = null, attachments = emptyList(),
         ),
     )
+
+    @Test
+    fun `a waiting export fails when its record was entered in error`() {
+        val job = exportJob(patient, record, ExportStatus.PENDING)
+        `when`(jobs.findById(job.id!!)).thenReturn(Optional.of(job))
+        record.status = MedicalRecordStatus.ENTERED_IN_ERROR
+
+        service.generate(job.id!!)
+
+        assertEquals(ExportStatus.FAILED, job.status)
+        verify(renderer, never()).render(anyString(), anyMap())
+    }
+
+    @Test
+    fun `an export fails when its record is entered in error during rendering`() {
+        val job = exportJob(patient, record, ExportStatus.PENDING)
+        `when`(jobs.findById(job.id!!)).thenReturn(Optional.of(job))
+        `when`(factory.recordDocument(record)).thenReturn(document)
+        `when`(renderer.render(anyString(), anyMap())).thenAnswer {
+            record.status = MedicalRecordStatus.ENTERED_IN_ERROR
+            PDF
+        }
+
+        service.generate(job.id!!)
+
+        assertEquals(ExportStatus.FAILED, job.status)
+        verify(storage).deleteExport(job.id!!)
+    }
 
     @Test
     fun `repeat request renders again and replaces the older ready copy`() {

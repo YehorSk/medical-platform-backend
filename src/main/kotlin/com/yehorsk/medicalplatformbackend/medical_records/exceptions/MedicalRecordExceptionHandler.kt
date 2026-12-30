@@ -1,5 +1,9 @@
 package com.yehorsk.medicalplatformbackend.medical_records.exceptions
 
+import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.MedicalRecordEnteredInErrorException
+import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.MedicalRecordNotChangedException
+import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.MedicalRecordVersionConflictException
+import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.MedicalRecordVersionNotFoundException
 import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.common.domain.domain.response.ErrorResponse
 import com.yehorsk.medicalplatformbackend.common.domain.exceptions.toResponse
@@ -27,6 +31,22 @@ class MedicalRecordExceptionHandler {
 
     @ExceptionHandler(MedicalRecordAlreadyExistsException::class)
     fun onMedicalRecordAlreadyExists(e: MedicalRecordAlreadyExistsException, request: HttpServletRequest) =
+        e.toResponse(request)
+
+    @ExceptionHandler(MedicalRecordVersionNotFoundException::class)
+    fun onMedicalRecordVersionNotFound(e: MedicalRecordVersionNotFoundException, request: HttpServletRequest) =
+        e.toResponse(request)
+
+    @ExceptionHandler(MedicalRecordVersionConflictException::class)
+    fun onMedicalRecordVersionConflict(e: MedicalRecordVersionConflictException, request: HttpServletRequest) =
+        e.toResponse(request)
+
+    @ExceptionHandler(MedicalRecordNotChangedException::class)
+    fun onMedicalRecordNotChanged(e: MedicalRecordNotChangedException, request: HttpServletRequest) =
+        e.toResponse(request)
+
+    @ExceptionHandler(MedicalRecordEnteredInErrorException::class)
+    fun onMedicalRecordEnteredInError(e: MedicalRecordEnteredInErrorException, request: HttpServletRequest) =
         e.toResponse(request)
 
     @ExceptionHandler(InvalidMedicalRecordFilterException::class)

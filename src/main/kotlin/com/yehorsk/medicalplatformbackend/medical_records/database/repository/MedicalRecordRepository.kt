@@ -1,5 +1,9 @@
 package com.yehorsk.medicalplatformbackend.medical_records.database.repository
 
+import jakarta.persistence.LockModeType
+import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import com.yehorsk.medicalplatformbackend.common.domain.type.AppointmentId
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalRecordId
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordEntity
@@ -19,6 +23,11 @@ interface MedicalRecordRepository :
     fun existsByAppointmentId(appointmentId: AppointmentId): Boolean
 
     fun findByAppointmentId(appointmentId: AppointmentId): MedicalRecordEntity?
+
+    // Locks the row, so two corrections of the same record run one after the other
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM MedicalRecordEntity r WHERE r.id = :id")
+    fun findForUpdate(@Param("id") id: MedicalRecordId): MedicalRecordEntity?
 
     // Doctor is loaded with the page because every list item shows the author's name
     @EntityGraph(attributePaths = ["doctor"])

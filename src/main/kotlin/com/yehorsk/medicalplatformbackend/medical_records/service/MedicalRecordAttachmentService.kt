@@ -1,5 +1,7 @@
 package com.yehorsk.medicalplatformbackend.medical_records.service
 
+import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordStatus
+import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.MedicalRecordEnteredInErrorException
 import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditLogAction
@@ -121,13 +123,14 @@ class MedicalRecordAttachmentService(
         val currentUser = currentUserProvider.getCurrentUserEntity()
         val record = medicalRecordRepository.findById(recordId).orElseThrow { MedicalRecordNotFoundException() }
         // Only the author, and only while they have APPROVED access; denied looks like a missing record
-        if (record.doctor.id != currentUser.id || !record.medicalCard.isApprovedFor(currentUser.id!!)) {
+        if (!record.canBeChangedBy(currentUser.id!!)) {
             auditLogService.record(
                 currentUser, record.medicalCard, AuditLogAction.UPDATE, AuditSubject.ATTACHMENT, AuditLogOutcome.DENIED,
                 "Attempted to add attachments to medical record $recordId without access"
             )
             throw MedicalRecordNotFoundException()
         }
+        if (record.status == MedicalRecordStatus.ENTERED_IN_ERROR) throw MedicalRecordEnteredInErrorException()
         if (files.isEmpty()) throw InvalidAttachmentException(localized("error.attachment.none"))
 
         val validated = validateFiles(files, alreadyAttached = countActiveAttachments(recordId))
@@ -174,7 +177,10 @@ class MedicalRecordAttachmentService(
         validateFilter(request)
         val access = listAccess.forCurrentUser(request.patientId, AuditSubject.ATTACHMENT, "attachments")
 
-        val accessRestrictions = listOf(MedicalRecordAttachmentSpecification.inMedicalCard(access.medicalCard.id!!))
+        val accessRestrictions = listOf(
+            MedicalRecordAttachmentSpecification.inMedicalCard(access.medicalCard.id!!),
+            MedicalRecordAttachmentSpecification.recordNotEnteredInError(),
+        )
         val spec = MedicalRecordAttachmentSpecification.buildDynamicSpecification(request, accessRestrictions)
         val result = attachmentRepository.findAll(
             spec, MedicalRecordListAccess.pageRequest(page, size, request.sortDirection)

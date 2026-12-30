@@ -8,6 +8,7 @@ typealias DoctorId = UUID
 typealias SpecializationId = UUID
 typealias MedicalCardId = UUID
 typealias MedicalRecordId = UUID
+typealias MedicalRecordVersionId = UUID
 typealias BodyPartId = UUID
 typealias MedicalRecordHasBodyPartId = UUID
 typealias AllergenCategoryId = UUID

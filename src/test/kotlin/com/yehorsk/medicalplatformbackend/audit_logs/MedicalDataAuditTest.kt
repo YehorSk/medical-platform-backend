@@ -26,6 +26,7 @@ import com.yehorsk.medicalplatformbackend.medical_records.service.dto.request.Cr
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.AccessStatus
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.PatientHasDoctorEntity
 import org.mockito.ArgumentMatchers.any
+import com.yehorsk.medicalplatformbackend.medical_records.database.repository.MedicalRecordVersionRepository
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
@@ -63,7 +64,8 @@ class MedicalDataAuditTest {
 
     private fun create(user: UserEntity, patientId: UUID) = MedicalRecordService(
         cards, records, appointments, loggedInAs(user),
-        mock(MedicalRecordAttachmentService::class.java), audit, mock(MedicalRecordListAccess::class.java)
+        mock(MedicalRecordAttachmentService::class.java), audit, mock(MedicalRecordListAccess::class.java),
+        mock(MedicalRecordVersionRepository::class.java)
     ).createMedicalRecord(
         CreateMedicalRecordRequestDto(appointment.id!!, patientId, "secret title", "secret diagnosis", type = MedicalRecordType.VISIT)
     )

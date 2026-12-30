@@ -24,6 +24,8 @@ import com.yehorsk.medicalplatformbackend.export.service.ExportFixtures.user
 import com.yehorsk.medicalplatformbackend.export.service.dto.CreateExportRequestDto
 import com.yehorsk.medicalplatformbackend.medical_records.database.repository.MedicalRecordRepository
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.AccessStatus
+import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordStatus
+import com.yehorsk.medicalplatformbackend.medical_records.exceptions.types.MedicalRecordEnteredInErrorException
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
@@ -73,6 +75,20 @@ class ExportServiceTest {
     private fun actingAs(user: UserEntity) = `when`(currentUser.getCurrentUserEntity()).thenReturn(user)
 
     private val recordRequest = CreateExportRequestDto(recordId = record.id)
+
+    @Test
+    fun `a record entered in error cannot be exported`() {
+        actingAs(patient)
+        record.status = MedicalRecordStatus.ENTERED_IN_ERROR
+
+        assertFailsWith<MedicalRecordEnteredInErrorException> { service.requestExport(recordRequest) }
+
+        verify(jobs, never()).saveAndFlush(any(ExportJobEntity::class.java))
+        verify(audit).record(
+            patient, card, AuditLogAction.EXPORT_REQUESTED, AuditSubject.PDF_EXPORT, AuditLogOutcome.FAILED,
+            "Attempted to export medical record ${record.id}, which was entered in error"
+        )
+    }
 
     @Test
     fun `patient can export their own record and the job is queued`() {

@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.export.service
 
+import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordStatus
 import com.yehorsk.medicalplatformbackend.common.domain.events.export.ExportEvent
 import com.yehorsk.medicalplatformbackend.common.domain.type.ExportJobId
 import com.yehorsk.medicalplatformbackend.common.infra.EventPublisher
@@ -73,6 +74,12 @@ class ExportGenerationService(
             return null
         }
 
+        if (job.medicalRecord.status == MedicalRecordStatus.ENTERED_IN_ERROR) {
+            logger.info("Medical record of export {} was entered in error, marking FAILED", exportId)
+            failJob(job)
+            return null
+        }
+
         val document = modelFactory.recordDocument(job.medicalRecord)
         return PreparedExport(document, modelFactory.formatGeneratedAt(Instant.now()))
     }
@@ -81,6 +88,12 @@ class ExportGenerationService(
         val job = exportJobRepository.findById(exportId).orElse(null)
         if (job == null || job.status != ExportStatus.PENDING) {
             if (job?.status != ExportStatus.READY) fileStorageService.deleteExport(exportId)
+            return
+        }
+        // Marked as entered in error while the PDF was rendered
+        if (job.medicalRecord.status == MedicalRecordStatus.ENTERED_IN_ERROR) {
+            fileStorageService.deleteExport(exportId)
+            failJob(job)
             return
         }
         val now = Instant.now()

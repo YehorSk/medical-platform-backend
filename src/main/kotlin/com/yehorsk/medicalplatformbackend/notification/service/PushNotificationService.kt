@@ -163,6 +163,30 @@ class PushNotificationService(
         )
     }
 
+    fun sendMedicalRecordCorrectedNotification(patientId: UserId, medicalRecordId: MedicalRecordId) {
+        notifyUsers(
+            userIds = listOf(patientId),
+            title = localized("push.medical-record-corrected.title"),
+            message = localized("push.medical-record-corrected.body"),
+            type = NotificationType.MEDICAL_RECORD_CORRECTED,
+            referenceId = medicalRecordId,
+            collapseKey = "medical-record-$medicalRecordId",
+            data = mapOf("medicalRecordId" to medicalRecordId.toString())
+        )
+    }
+
+    fun sendMedicalRecordEnteredInErrorNotification(patientId: UserId, medicalRecordId: MedicalRecordId) {
+        notifyUsers(
+            userIds = listOf(patientId),
+            title = localized("push.medical-record-entered-in-error.title"),
+            message = localized("push.medical-record-entered-in-error.body"),
+            type = NotificationType.MEDICAL_RECORD_ENTERED_IN_ERROR,
+            referenceId = medicalRecordId,
+            collapseKey = "medical-record-$medicalRecordId",
+            data = mapOf("medicalRecordId" to medicalRecordId.toString())
+        )
+    }
+
     /** Tells the user's other devices; the new one already knows. */
     fun sendNewSignInNotification(userId: UserId, newSessionId: SessionId) {
         notifyUsers(

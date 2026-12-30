@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.medical_records.database.repository.specification
 
+import com.yehorsk.medicalplatformbackend.medical_records.database.entity.MedicalRecordStatus
 import com.yehorsk.medicalplatformbackend.common.domain.type.MedicalCardId
 import com.yehorsk.medicalplatformbackend.medical_card.database.entity.MedicalCardEntity
 import com.yehorsk.medicalplatformbackend.medical_records.database.entity.AttachmentKind
@@ -21,6 +22,11 @@ object MedicalRecordAttachmentSpecification {
     fun inMedicalCard(medicalCardId: MedicalCardId): Specification<MedicalRecordAttachmentEntity> =
         Specification { root, _, cb ->
             cb.equal(root.record().get<MedicalCardEntity>("medicalCard").get<MedicalCardId>("id"), medicalCardId)
+        }
+
+    fun recordNotEnteredInError(): Specification<MedicalRecordAttachmentEntity> =
+        Specification { root, _, cb ->
+            cb.notEqual(root.record().get<MedicalRecordStatus>("status"), MedicalRecordStatus.ENTERED_IN_ERROR)
         }
 
     fun hasRecordTypes(types: List<MedicalRecordType>?): Specification<MedicalRecordAttachmentEntity>? {

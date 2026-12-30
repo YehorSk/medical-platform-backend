@@ -1,5 +1,6 @@
 package com.yehorsk.medicalplatformbackend.medical_records.service
 
+import com.yehorsk.medicalplatformbackend.medical_records.database.repository.MedicalRecordVersionRepository
 import com.yehorsk.medicalplatformbackend.common.i18n.localized
 import com.yehorsk.medicalplatformbackend.audit_logs.database.model.AuditSubject
 import com.yehorsk.medicalplatformbackend.appointments.database.model.AppointmentStatus
@@ -45,6 +46,7 @@ class MedicalRecordService(
     private val attachmentService: MedicalRecordAttachmentService,
     private val auditLogService: AuditLogService,
     private val listAccess: MedicalRecordListAccess,
+    private val versionRepository: MedicalRecordVersionRepository,
 ) {
 
     private val logger = LoggerFactory.getLogger(MedicalRecordService::class.java)
@@ -155,6 +157,11 @@ class MedicalRecordService(
             "Viewed medical record $recordId"
         )
 
+        // Kept with the version it replaced
+        val correctionReason = if (record.versionNumber > 1) {
+            versionRepository.findByMedicalRecordIdAndVersionNumber(recordId, record.versionNumber - 1)?.reason
+        } else null
+
         return MedicalRecordDetailsResponseDto(
             id = record.id!!,
             title = record.title,
@@ -167,9 +174,15 @@ class MedicalRecordService(
             doctorName = record.doctor.displayName(),
             patientId = record.medicalCard.patient?.id,
             patientGender = record.medicalCard.gender,
-            appointmentId = record.appointment?.id,
+            appointmentId = (record.appointment ?: record.originalAppointment)?.id,
             createdAt = record.createdAt,
             updatedAt = record.updatedAt,
+            version = record.versionNumber,
+            status = record.status,
+            correctedAt = record.correctedAt,
+            correctionReason = correctionReason,
+            enteredInErrorAt = record.enteredInErrorAt,
+            errorReason = record.errorReason,
             attachments = attachmentService.getAttachmentDtos(record, currentUser),
         )
     }
@@ -223,9 +236,11 @@ class MedicalRecordService(
                     type = record.type,
                     doctorId = record.doctor.id!!,
                     doctorName = record.doctor.displayName(),
-                    appointmentId = record.appointment?.id,
+                    appointmentId = (record.appointment ?: record.originalAppointment)?.id,
                     createdAt = record.createdAt,
                     attachmentCount = counts[record.id] ?: 0,
+                    status = record.status,
+                    correctedAt = record.correctedAt,
                 )
             },
             page = number,

@@ -20,6 +20,7 @@ import com.yehorsk.medicalplatformbackend.medical_records.database.repository.Me
 import com.yehorsk.medicalplatformbackend.medical_records.database.repository.MedicalRecordRepository
 import com.yehorsk.medicalplatformbackend.medical_records.exceptions.MedicalRecordExceptionHandler
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.AccessStatus
+import com.yehorsk.medicalplatformbackend.medical_records.database.repository.MedicalRecordVersionRepository
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoMoreInteractions
@@ -56,9 +57,9 @@ class MedicalRecordDetailsGenderTest {
         )
         val service = MedicalRecordService(
             mock(MedicalCardRepository::class.java), records, mock(AppointmentRepository::class.java),
-            currentUser, attachments, audit, listAccess
+            currentUser, attachments, audit, listAccess, mock(MedicalRecordVersionRepository::class.java)
         )
-        return MockMvcBuilders.standaloneSetup(MedicalRecordController(service, attachments))
+        return MockMvcBuilders.standaloneSetup(MedicalRecordController(service, attachments, mock(MedicalRecordCorrectionService::class.java)))
             .setControllerAdvice(MedicalRecordExceptionHandler())
             .setMessageConverters(
                 JacksonJsonHttpMessageConverter(

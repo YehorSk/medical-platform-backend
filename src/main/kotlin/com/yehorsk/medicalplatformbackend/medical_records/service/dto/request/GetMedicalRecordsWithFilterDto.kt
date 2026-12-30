@@ -21,5 +21,7 @@ data class GetMedicalRecordsWithFilterDto(
     val to: Instant? = null,
     // true: only records with files, false: only records without
     val hasAttachments: Boolean? = null,
+    // Records marked as entered in error are hidden unless asked for
+    val includeEnteredInError: Boolean = false,
     val sortDirection: Sort.Direction = Sort.Direction.DESC,
 )

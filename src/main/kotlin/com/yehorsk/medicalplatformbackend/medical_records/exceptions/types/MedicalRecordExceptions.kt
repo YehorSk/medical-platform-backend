@@ -11,6 +11,18 @@ class MedicalRecordNotFoundException :
 class MedicalRecordAlreadyExistsException :
     AppException("MEDICAL_RECORD_ALREADY_EXISTS", HttpStatus.CONFLICT, localized("error.medical-record.already-exists"))
 
+class MedicalRecordVersionNotFoundException :
+    AppException("MEDICAL_RECORD_VERSION_NOT_FOUND", HttpStatus.NOT_FOUND, localized("error.medical-record.version-not-found"))
+
+class MedicalRecordVersionConflictException :
+    AppException("MEDICAL_RECORD_VERSION_CONFLICT", HttpStatus.CONFLICT, localized("error.medical-record.version-conflict"))
+
+class MedicalRecordNotChangedException :
+    AppException("MEDICAL_RECORD_NOT_CHANGED", HttpStatus.BAD_REQUEST, localized("error.medical-record.not-changed"))
+
+class MedicalRecordEnteredInErrorException :
+    AppException("MEDICAL_RECORD_ENTERED_IN_ERROR", HttpStatus.CONFLICT, localized("error.medical-record.entered-in-error"))
+
 class InvalidMedicalRecordFilterException(text: LocalizedText) :
     AppException("INVALID_MEDICAL_RECORD_FILTER", HttpStatus.BAD_REQUEST, text)
 

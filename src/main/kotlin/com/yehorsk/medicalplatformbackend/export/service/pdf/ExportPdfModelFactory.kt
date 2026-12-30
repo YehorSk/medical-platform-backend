@@ -10,7 +10,6 @@ import com.yehorsk.medicalplatformbackend.medical_records.database.repository.Me
 import com.yehorsk.medicalplatformbackend.medical_records.service.displayName
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -47,8 +46,6 @@ class ExportPdfModelFactory(
 
     private fun recordView(record: MedicalRecordEntity, attachments: List<MedicalRecordAttachmentEntity>): PdfRecordView {
         val visit = record.visitTime()
-        val updatedAt = record.updatedAt
-            ?.takeIf { it.isAfter(record.createdAt.plus(UPDATE_THRESHOLD)) }
 
         return PdfRecordView(
             title = record.title,
@@ -57,7 +54,7 @@ class ExportPdfModelFactory(
             dateCaption = if (record.appointment != null) "Visit date" else "Created",
             date = dateFormat.format(visit),
             time = timeFormat.format(visit),
-            updatedAt = updatedAt?.let(dateTimeFormat::format),
+            correctedAt = record.correctedAt?.let(dateTimeFormat::format),
             doctorName = record.doctor.displayName(),
             doctorSpecialization = record.doctor.doctor?.specialization?.name,
             diagnosis = record.diagnosis,
@@ -91,9 +88,4 @@ class ExportPdfModelFactory(
 
     // When the patient saw the doctor; records without an appointment fall back to when they were written
     private fun MedicalRecordEntity.visitTime(): Instant = appointment?.dateTime ?: createdAt
-
-    private companion object {
-        // updated_at is also set on insert; only a later change counts as an update
-        val UPDATE_THRESHOLD: Duration = Duration.ofMinutes(1)
-    }
 }

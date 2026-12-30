@@ -9,6 +9,7 @@ import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Size
 
 data class CreateMedicalRecordRequestDto(
     @field:NotNull(message = "{validation.required}")
@@ -18,13 +19,17 @@ data class CreateMedicalRecordRequestDto(
     val patientId: UserId,
 
     @field:NotBlank(message = "{validation.title.required}")
+    @field:Size(max = MedicalRecordLimits.TITLE, message = "{validation.text.too-long}")
     val title: String,
 
     @field:NotBlank(message = "{validation.diagnosis.required}")
+    @field:Size(max = MedicalRecordLimits.DIAGNOSIS, message = "{validation.text.too-long}")
     val diagnosis: String,
 
+    @field:Size(max = MedicalRecordLimits.TEXT, message = "{validation.text.too-long}")
     val description: String = "",
 
+    @field:Size(max = MedicalRecordLimits.TEXT, message = "{validation.text.too-long}")
     val recommendations: String = "",
 
     @field:NotNull(message = "{validation.required}")
