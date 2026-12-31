@@ -137,6 +137,26 @@ class PdfRenderingTest {
     }
 
     @Test
+    fun `left parts are on the right of the front view and on the left of the back view`() {
+        for (gender in listOf(Gender.MALE, Gender.FEMALE)) for (side in BodyRegion.entries) {
+            val pairs = BodyPart.entries
+                .filter { it.name.startsWith("LEFT_") }
+                .mapNotNull { left ->
+                    val leftSvg = bodySchema.render(setOf(BodyPartSelection(left, side)), side, gender)
+                        ?: return@mapNotNull null
+                    val right = BodyPart.valueOf(left.name.replace("LEFT_", "RIGHT_"))
+                    val rightSvg = bodySchema.render(setOf(BodyPartSelection(right, side)), side, gender)
+                    Triple(left, startX(leftSvg), startX(rightSvg!!))
+                }
+
+            assertEquals(if (side == BodyRegion.FRONT) 11 else 12, pairs.size, "$gender $side")
+            pairs.forEach { (part, leftX, rightX) ->
+                assertEquals(side == BodyRegion.FRONT, leftX > rightX, "$part $gender $side")
+            }
+        }
+    }
+
+    @Test
     fun `record of a female patient renders`() {
         val document = recordDocument().copy(record = record("Knee pain", kneeParts, gender = Gender.FEMALE))
         assertContains(render(document, "record-female"), "Left knee (front)")
@@ -145,6 +165,8 @@ class PdfRenderingTest {
         val all = BodyRegion.entries.flatMap { side -> BodyPart.entries.map { BodyPartSelection(it, side) } }.toSet()
         render(recordDocument().copy(record = record("All parts", all, gender = Gender.FEMALE)), "record-female-all-parts")
     }
+
+    private fun startX(svg: String) = Regex("^M\\s*([0-9.]+)").find(highlight(svg))!!.groupValues[1].toDouble()
 
     private fun highlight(svg: String) = Regex("<path d=\"([^\"]+)\" fill=\"#4FC3F7\"").find(svg)!!.groupValues[1]
 }
