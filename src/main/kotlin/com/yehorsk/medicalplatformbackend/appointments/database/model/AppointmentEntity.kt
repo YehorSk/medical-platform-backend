@@ -24,7 +24,7 @@ import java.time.Instant
 @Table(
     name = "appointments",
     uniqueConstraints = [
-        UniqueConstraint(columnNames = ["doctor_id", "date_time"])
+        UniqueConstraint(name = "uk_appointments_held_slot", columnNames = ["doctor_id", "date_time", "holds_slot"])
     ]
 )
 class AppointmentEntity (
@@ -60,6 +60,15 @@ class AppointmentEntity (
     var reminderSentAt: Instant? = null,
 
     ){
+    @Column(
+        name = "holds_slot",
+        insertable = false,
+        updatable = false,
+        columnDefinition = "boolean generated always as " +
+                "(case when status in ('CANCELLED', 'REJECTED') then null else true end) stored"
+    )
+    private var holdsSlot: Boolean? = null
+
     fun confirm() {
         check(status == AppointmentStatus.PENDING) { "Only pending appointments can be confirmed" }
         status = AppointmentStatus.CONFIRMED

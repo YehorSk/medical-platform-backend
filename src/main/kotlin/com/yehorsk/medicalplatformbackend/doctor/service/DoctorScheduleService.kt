@@ -134,20 +134,16 @@ class DoctorScheduleService(
             throw SlotNotAvailableException()
         }
 
-        val slots = ScheduleRules.generateSlots(
-            startTime = schedule.startTime!!,
-            endTime = schedule.endTime!!,
-            lunchStart = schedule.lunchStart,
-            lunchEnd = schedule.lunchEnd,
-            slotDurationMinutes = schedule.slotDurationMinutes,
-            breakBetweenMinutes = schedule.breakBetweenMinutes
-        )
+        val slots = ScheduleRules.slotsFor(schedule)
 
         val startOfDay = date.atStartOfDay(ZoneId.systemDefault()).toInstant()
         val endOfDay = date.atTime(LocalTime.MAX).atZone(ZoneId.systemDefault()).toInstant()
 
         val appointments = appointmentRepository.findAppointmentsByDoctorAndDateRange(doctor.id!!, startOfDay, endOfDay)
-        val takenTimes = appointments.map { it.dateTime.atZone(ZoneId.systemDefault()).toLocalTime() }.toSet()
+        val takenTimes = appointments
+            .filterNot { it.status == AppointmentStatus.CANCELLED || it.status == AppointmentStatus.REJECTED }
+            .map { it.dateTime.atZone(ZoneId.systemDefault()).toLocalTime() }
+            .toSet()
 
         val cutoffInstant = Instant.now().plus(AppointmentService.AppointmentConstants.BOOKING_BUFFER)
 

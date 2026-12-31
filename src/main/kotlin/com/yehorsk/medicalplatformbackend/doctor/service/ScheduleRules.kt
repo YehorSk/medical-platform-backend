@@ -1,6 +1,7 @@
 package com.yehorsk.medicalplatformbackend.doctor.service
 
 import com.yehorsk.medicalplatformbackend.common.i18n.localized
+import com.yehorsk.medicalplatformbackend.doctor.database.entity.DoctorScheduleEntity
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.WeekDay
 import com.yehorsk.medicalplatformbackend.doctor.exceptions.types.InvalidScheduleException
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.DayScheduleDto
@@ -73,7 +74,6 @@ object ScheduleRules {
         slotDurationMinutes: Int,
         breakBetweenMinutes: Int
     ): List<LocalTime> {
-        // Work in minutes of the day so slots can't wrap around midnight
         fun LocalTime.minutes() = hour * 60 + minute
         val end = endTime.minutes()
         val lunch = if (lunchStart != null && lunchEnd != null) lunchStart.minutes() until lunchEnd.minutes() else null
@@ -96,10 +96,7 @@ object ScheduleRules {
         return slots
     }
 
-    /**
-     * Returns the appointment times that would no longer fall on a bookable slot
-     * if [schedules] became the doctor's weekly schedule.
-     */
+
     fun findConflicts(schedules: List<DayScheduleDto>, appointmentTimes: List<LocalDateTime>): List<LocalDateTime> {
         val slotsByWeekday: Map<WeekDay, Set<LocalTime>> = schedules
             .filter { it.isWorkingDay }
@@ -110,6 +107,21 @@ object ScheduleRules {
             val slots = slotsByWeekday[weekDay] ?: return@filter true
             dateTime.toLocalTime().withSecond(0).withNano(0) !in slots
         }
+    }
+
+    fun slotsFor(schedule: DoctorScheduleEntity): List<LocalTime> {
+        val startTime = schedule.startTime
+        val endTime = schedule.endTime
+        if (!schedule.isWorkingDay || startTime == null || endTime == null) return emptyList()
+
+        return generateSlots(
+            startTime = startTime,
+            endTime = endTime,
+            lunchStart = schedule.lunchStart,
+            lunchEnd = schedule.lunchEnd,
+            slotDurationMinutes = schedule.slotDurationMinutes,
+            breakBetweenMinutes = schedule.breakBetweenMinutes
+        )
     }
 
     private fun slotsFor(day: DayScheduleDto): List<LocalTime> = generateSlots(

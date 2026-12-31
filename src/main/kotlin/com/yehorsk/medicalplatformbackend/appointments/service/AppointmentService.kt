@@ -44,6 +44,7 @@ import com.yehorsk.medicalplatformbackend.medical_records.service.canBeViewedBy
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.repository.PatientHasDoctorRepository
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.AccessStatus
 import com.yehorsk.medicalplatformbackend.doctor.database.repository.DoctorScheduleRepository
+import com.yehorsk.medicalplatformbackend.doctor.service.ScheduleRules
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.exceptions.types.DoctorNotFoundException
 import jakarta.transaction.Transactional
 import org.springframework.dao.DataIntegrityViolationException
@@ -144,12 +145,17 @@ class AppointmentService(
         val dateTime = request.date.toInstantAtTime(request.time)
         validateFutureDateTime(dateTime)
 
-        val doctorId = appointment.doctor.doctor?.id ?: throw DoctorNotFoundException()
-        validateSlotIsWithinSchedule(doctorId, request.date, request.time)
-
         if (dateTime == appointment.dateTime) {
+            if (request.note != null && request.note != appointment.note) {
+                appointment.note = request.note
+                appointmentRepository.saveAndFlush(appointment)
+                audit(currentUser, appointment, AuditLogAction.UPDATE, "Changed the note of appointment ${appointment.id}")
+            }
             return appointment.toResponseFor(currentUser)
         }
+
+        val doctorId = appointment.doctor.doctor?.id ?: throw DoctorNotFoundException()
+        validateSlotIsWithinSchedule(doctorId, request.date, request.time)
 
         appointment.dateTime = dateTime
         appointment.reminderSentAt = null
@@ -449,42 +455,8 @@ class AppointmentService(
                 throw SlotNotAvailableException()
             }
 
-        logger.debug("Schedule for doctorId={}, weekDay={} -> isWorkingDay={}, startTime={}, endTime={}, slotDurationMinutes={}, lunchStart={}, lunchEnd={}",
-            doctorId, weekDay, schedule.isWorkingDay, schedule.startTime, schedule.endTime, schedule.slotDurationMinutes, schedule.lunchStart, schedule.lunchEnd)
-
-        if (!schedule.isWorkingDay) {
-            logger.warn("Requested day is not a working day for doctorId={}, weekDay={}", doctorId, weekDay)
-            throw SlotNotAvailableException()
-        }
-
-        val slotEnd = time.plusMinutes(schedule.slotDurationMinutes.toLong())
-
-        val startTime = schedule.startTime
-        val endTime = schedule.endTime
-        if (startTime == null || endTime == null) {
-            logger.error("Schedule for doctorId={} weekDay={} is missing start or end time (startTime={}, endTime={})", doctorId, weekDay, startTime, endTime)
-            throw SlotNotAvailableException()
-        }
-
-        if (time.isBefore(startTime) || slotEnd.isAfter(endTime)) {
-            logger.warn("Requested slot out of working hours for doctorId={}, date={}, time={}, slotEnd={}, startTime={}, endTime={}",
-                doctorId, date, time, slotEnd, startTime, endTime)
-            throw SlotNotAvailableException()
-        }
-
-        val overlapsLunch = schedule.lunchStart != null && schedule.lunchEnd != null &&
-                time.isBefore(schedule.lunchEnd) && slotEnd.isAfter(schedule.lunchStart)
-
-        if (overlapsLunch) {
-            logger.warn("Requested slot overlaps lunch for doctorId={}, date={}, time={}, lunchStart={}, lunchEnd={}",
-                doctorId, date, time, schedule.lunchStart, schedule.lunchEnd)
-            throw SlotNotAvailableException()
-        }
-
-        val minutesFromStart = Duration.between(startTime, time).toMinutes()
-        if (minutesFromStart % schedule.slotDurationMinutes != 0L) {
-            logger.warn("Requested slot is misaligned with schedule for doctorId={}, date={}, time={}, minutesFromStart={}, slotDurationMinutes={}",
-                doctorId, date, time, minutesFromStart, schedule.slotDurationMinutes)
+        if (time !in ScheduleRules.slotsFor(schedule)) {
+            logger.warn("Requested time is not a bookable slot for doctorId={}, date={}, time={}", doctorId, date, time)
             throw SlotNotAvailableException()
         }
 
