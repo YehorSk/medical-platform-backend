@@ -16,7 +16,6 @@ sealed class UserEvent(
     data class Created(
         val userId: UserId,
         val email: String,
-        val username: String,
         val verificationToken: String,
         val lang: UserLang = UserLang.EN,
         override val eventKey: String = UserEventConstants.USER_CREATED_KEY
@@ -32,7 +31,6 @@ sealed class UserEvent(
     data class RequestResendVerification(
         val userId: UserId,
         val email: String,
-        val username: String,
         val verificationToken: String,
         val lang: UserLang = UserLang.EN,
         override val eventKey: String = UserEventConstants.USER_REQUEST_RESEND_VERIFICATION
@@ -41,7 +39,6 @@ sealed class UserEvent(
     data class RequestResetPassword(
         val userId: UserId,
         val email: String,
-        val username: String,
         val passwordResetToken: String,
         val expiresInMinutes: Long,
         val lang: UserLang = UserLang.EN,

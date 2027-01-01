@@ -91,7 +91,7 @@ class PdfRenderService(
 
     companion object {
         const val FONT_FAMILY = "Noto Sans"
-        private const val PRODUCER = "MedConnect"
+        private const val PRODUCER = "Likiatra"
 
         // Never resolved: every external resource is refused above
         private const val BASE_URI = "about:blank"

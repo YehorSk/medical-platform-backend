@@ -92,7 +92,7 @@ class AppointmentController(
     }
 
     @PostMapping("/search")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('ROLE_DOCTOR') or hasRole('ROLE_PATIENT')")
     @IpRateLimit(
         requests = 60,
         duration = 1L,
@@ -111,7 +111,7 @@ class AppointmentController(
 
     // Without `size` all matching appointments are returned; sorting is always by dateTime
     @PostMapping("/my-appointments/search")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('ROLE_DOCTOR') or hasRole('ROLE_PATIENT')")
     @IpRateLimit(
         requests = 60,
         duration = 1L,
@@ -142,7 +142,7 @@ class AppointmentController(
     }
 
     @GetMapping("/upcoming")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('ROLE_DOCTOR') or hasRole('ROLE_PATIENT')")
     @IpRateLimit(
         requests = 60,
         duration = 1L,

@@ -6,6 +6,5 @@ data class ParticipantDto(
     val userId: UserId,
     val firstName: String,
     val lastName: String,
-    val email: String,
     val title: String? = null
 )

@@ -63,7 +63,6 @@ class EmailVerificationService(
             event = UserEvent.RequestResendVerification(
                 userId = user.id!!,
                 email = user.email,
-                username = "${user.firstName} ${user.lastName}",
                 verificationToken = token,
                 // Not saved: anyone can call this with someone else's email
                 lang = lang ?: user.lang

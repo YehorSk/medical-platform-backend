@@ -5,6 +5,7 @@ import com.yehorsk.medicalplatformbackend.common.domain.type.DoctorId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.appointments.database.model.AppointmentStatus
 import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
+import com.yehorsk.medicalplatformbackend.doctor.database.entity.DoctorEntity
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.DoctorScheduleEntity
 import com.yehorsk.medicalplatformbackend.appointments.database.repository.AppointmentRepository
 import com.yehorsk.medicalplatformbackend.appointments.exceptions.SlotNotAvailableException
@@ -76,12 +77,9 @@ class DoctorScheduleService(
 
     @Transactional
     fun getSchedule(doctorId: DoctorId): ApiResponseWithData<DoctorScheduleResponseDto> {
-        val doctor = doctorRepository.findDoctorEntityById(doctorId) ?: throw DoctorDoesNotExistException()
-        val schedules = doctorScheduleRepository.findAllByDoctorId(doctorId)
-
-        return ApiResponseWithData(
-            data = DoctorScheduleResponseDto(doctor.toDoctorResponseDto(), schedules.map { it.toDayScheduleResponseDto() })
-        )
+        val doctor = doctorRepository.findDoctorEntityById(doctorId)?.takeIf { it.approved }
+            ?: throw DoctorDoesNotExistException()
+        return scheduleOf(doctor)
     }
 
     @Transactional
@@ -89,7 +87,16 @@ class DoctorScheduleService(
     fun getMySchedule(): ApiResponseWithData<DoctorScheduleResponseDto> {
         val doctor = currentUserProvider.getCurrentUserEntity().doctor
             ?: throw DoctorDoesNotExistException()
-        return getSchedule(doctor.id!!)
+        // Also before approval, so the schedule can be prepared
+        return scheduleOf(doctor)
+    }
+
+    private fun scheduleOf(doctor: DoctorEntity): ApiResponseWithData<DoctorScheduleResponseDto> {
+        val schedules = doctorScheduleRepository.findAllByDoctorId(doctor.id!!)
+
+        return ApiResponseWithData(
+            data = DoctorScheduleResponseDto(doctor.toDoctorResponseDto(), schedules.map { it.toDayScheduleResponseDto() })
+        )
     }
 
     private fun ensureNoConflictsWithUpcomingAppointments(doctorUserId: UserId, schedules: List<DayScheduleDto>) {

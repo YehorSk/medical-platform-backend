@@ -1,7 +1,6 @@
 package com.yehorsk.medicalplatformbackend.appointments.mappers
 
 import com.yehorsk.medicalplatformbackend.appointments.database.model.AppointmentEntity
-import com.yehorsk.medicalplatformbackend.appointments.service.dto.response.AdminAppointmentResponseDto
 import com.yehorsk.medicalplatformbackend.appointments.service.dto.response.AppointmentDoctorDto
 import com.yehorsk.medicalplatformbackend.appointments.service.dto.response.AppointmentPatientDto
 import com.yehorsk.medicalplatformbackend.appointments.service.dto.response.AppointmentResponseDto
@@ -76,26 +75,5 @@ fun AppointmentEntity.toPatientAppointmentResponseDto(medicalRecordId: MedicalRe
         createdAt = createdAt,
         updatedAt = updatedAt,
         medicalRecordId = medicalRecordId
-    )
-}
-
-fun AppointmentEntity.toAdminAppointmentResponseDto(): AdminAppointmentResponseDto {
-    val zonedDateTime = dateTime.atZone(ZoneId.systemDefault())
-
-    return AdminAppointmentResponseDto(
-        id = id!!,
-
-        doctor = doctor.toAppointmentDoctorDto(),
-
-        patient = patient.toAppointmentPatientDto(),
-
-        status = status,
-        note = note,
-
-        date = zonedDateTime.toLocalDate(),
-        time = zonedDateTime.toLocalTime(),
-
-        createdAt = createdAt,
-        updatedAt = updatedAt
     )
 }

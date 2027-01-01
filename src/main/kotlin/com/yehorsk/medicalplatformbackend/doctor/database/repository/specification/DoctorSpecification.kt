@@ -1,6 +1,7 @@
 package com.yehorsk.medicalplatformbackend.doctor.database.repository.specification
 
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
+import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
 import com.yehorsk.medicalplatformbackend.common.domain.type.PatientHasDoctorId
 import com.yehorsk.medicalplatformbackend.common.domain.type.SpecializationId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
@@ -10,6 +11,7 @@ import com.yehorsk.medicalplatformbackend.doctor.database.entity.SpecializationE
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.WorkplaceEntity
 import com.yehorsk.medicalplatformbackend.doctor.service.dto.request.GetDoctorsWithFilterDto
 import com.yehorsk.medicalplatformbackend.medical_card.database.entity.MedicalCardEntity
+import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.AccessStatus
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.PatientHasDoctorEntity
 import org.springframework.data.jpa.domain.Specification
 
@@ -19,6 +21,14 @@ object DoctorSpecification {
         Specification { root, _, cb ->
             cb.isTrue(root.get("approved"))
         }
+
+    /**
+     * Only admins see doctors without approval. A patient also keeps seeing a doctor whose approval was withdrawn
+     * while that doctor has access: access is revoked from the doctor's page.
+     */
+    fun visibleTo(user: UserEntity): Specification<DoctorEntity>? =
+        if (user.role == UserRole.ADMIN) null
+        else isApproved().or(hasPatient(user.id!!, AccessStatus.APPROVED))
 
     fun hasSpecialization(specializationIds: List<SpecializationId>?): Specification<DoctorEntity>? {
         if (specializationIds.isNullOrEmpty()) return null
@@ -48,24 +58,28 @@ object DoctorSpecification {
         }
     }
 
-    fun hasPatient(patientId: UserId?): Specification<DoctorEntity>? {
-        if (patientId == null) return null
-        return Specification { root, query, cb ->
+    /** Any relation with the patient, or only those with the given [status]. */
+    fun hasPatient(patientId: UserId, status: AccessStatus? = null): Specification<DoctorEntity> =
+        Specification { root, query, cb ->
             val subquery = query.subquery(PatientHasDoctorId::class.java)
             val subRoot = subquery.from(PatientHasDoctorEntity::class.java)
 
             subquery.select(subRoot.get("id"))
             subquery.where(
-                cb.equal(subRoot.get<UserEntity>("doctor").get<UserId>("id"), root.get<UserEntity>("user").get<UserId>("id")),
-                cb.equal(subRoot.get<MedicalCardEntity>("medicalCard").get<UserEntity>("patient").get<UserId>("id"), patientId)
+                *listOfNotNull(
+                    cb.equal(subRoot.get<UserEntity>("doctor").get<UserId>("id"), root.get<UserEntity>("user").get<UserId>("id")),
+                    cb.equal(subRoot.get<MedicalCardEntity>("medicalCard").get<UserEntity>("patient").get<UserId>("id"), patientId),
+                    status?.let { cb.equal(subRoot.get<AccessStatus>("status"), it) }
+                ).toTypedArray()
             )
 
             cb.exists(subquery)
         }
-    }
 
-    fun buildDynamicSpecification(request: GetDoctorsWithFilterDto, patientId: UserId?): Specification<DoctorEntity> {
+    fun buildDynamicSpecification(request: GetDoctorsWithFilterDto, currentUser: UserEntity): Specification<DoctorEntity> {
         val specifications = mutableListOf<Specification<DoctorEntity>>()
+
+        visibleTo(currentUser)?.let { specifications.add(it) }
 
         request.specializations?.let { specializationIds ->
             hasSpecialization(specializationIds)?.let { specifications.add(it) }
@@ -80,7 +94,7 @@ object DoctorSpecification {
         }
 
         if(request.getPatientDoctors) {
-            hasPatient(patientId)?.let { specifications.add(it) }
+            specifications.add(hasPatient(currentUser.id!!))
         }
 
         return if(specifications.isEmpty()) {

@@ -63,9 +63,9 @@ class EmailListenersTest {
     fun `failed account emails are logged, not rethrown`() {
         val listener = NotificationUserEventListener(mail, users, push)
         listOf(
-            UserEvent.Created(id, address, "Jane Doe", "token"),
-            UserEvent.RequestResendVerification(id, address, "Jane Doe", "token"),
-            UserEvent.RequestResetPassword(id, address, "Jane Doe", "123456", 10),
+            UserEvent.Created(id, address, "token"),
+            UserEvent.RequestResendVerification(id, address, "token"),
+            UserEvent.RequestResetPassword(id, address, "123456", 10),
             UserEvent.PasswordChanged(id),
             UserEvent.SignedInOnNewDevice(id, UUID.randomUUID(), otherDevicesSignedIn = false),
         ).forEach(listener::handleUserEvent)

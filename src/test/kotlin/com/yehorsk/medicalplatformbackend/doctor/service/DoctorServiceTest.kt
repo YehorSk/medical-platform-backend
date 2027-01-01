@@ -1,11 +1,12 @@
 package com.yehorsk.medicalplatformbackend.doctor.service
 
 import com.yehorsk.medicalplatformbackend.auth.service.SessionService
+import com.yehorsk.medicalplatformbackend.audit_logs.auditUser
+import com.yehorsk.medicalplatformbackend.audit_logs.loggedInAs
 import com.yehorsk.medicalplatformbackend.audit_logs.service.AuthEventService
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserEntity
 import com.yehorsk.medicalplatformbackend.auth.database.entity.UserRole
 import com.yehorsk.medicalplatformbackend.chat.database.repository.ConversationRepository
-import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.ClinicEntity
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.DoctorEntity
 import com.yehorsk.medicalplatformbackend.doctor.database.entity.SpecializationEntity
@@ -51,7 +52,7 @@ class DoctorServiceTest {
         doctorRepository = doctors,
         specializationRepository = mock(SpecializationRepository::class.java),
         patientHasDoctorRepository = mock(PatientHasDoctorRepository::class.java),
-        currentUserProvider = mock(CurrentUserProvider::class.java),
+        currentUserProvider = loggedInAs(auditUser(UserRole.PATIENT)),
         conversationRepository = mock(ConversationRepository::class.java),
         authEventService = mock(AuthEventService::class.java),
         sessionService = mock(SessionService::class.java)

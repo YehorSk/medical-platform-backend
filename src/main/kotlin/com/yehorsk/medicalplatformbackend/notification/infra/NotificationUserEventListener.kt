@@ -28,7 +28,6 @@ class NotificationUserEventListener(
                 is UserEvent.Created -> {
                     mailService.sendVerificationEmail(
                         email = event.email,
-                        username = event.username,
                         token = event.verificationToken,
                         lang = event.lang
                     )
@@ -36,7 +35,6 @@ class NotificationUserEventListener(
                 is UserEvent.RequestResendVerification -> {
                     mailService.sendVerificationEmail(
                         email = event.email,
-                        username = event.username,
                         token = event.verificationToken,
                         lang = event.lang
                     )
@@ -44,7 +42,6 @@ class NotificationUserEventListener(
                 is UserEvent.RequestResetPassword -> {
                     mailService.sendPasswordResetEmail(
                         email = event.email,
-                        username = event.username,
                         token = event.passwordResetToken,
                         expiresIn = Duration.ofMinutes(event.expiresInMinutes),
                         lang = event.lang

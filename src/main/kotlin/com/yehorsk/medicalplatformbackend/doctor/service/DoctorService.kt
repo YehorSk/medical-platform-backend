@@ -49,6 +49,8 @@ class DoctorService(
         val patientHasDoctor = doctor.user?.let {
             patientHasDoctorRepository.getActiveRelation(patientId, it.id!!)
         }
+        // Same rule as DoctorSpecification.visibleTo
+        if (!doctor.approved && patientHasDoctor?.isApproved() != true) throw DoctorDoesNotExistException()
 
         val conversationId = if (patientHasDoctor?.isActive() == true) {
             conversationRepository.findByDoctorIdAndPatientId(patientHasDoctor.doctor.id!!, patientId)?.id
@@ -64,8 +66,7 @@ class DoctorService(
     @Transactional
     @PreAuthorize("isAuthenticated()")
     fun getAllDoctors(request: GetDoctorsWithFilterDto, pageable: Pageable): PagedResponseDto<DoctorSummaryDto> {
-        val patientId = if(request.getPatientDoctors) currentUserProvider.getCurrentUserId() else null
-        val specs = DoctorSpecification.buildDynamicSpecification(request, patientId)
+        val specs = DoctorSpecification.buildDynamicSpecification(request, currentUserProvider.getCurrentUserEntity())
         val pageRequest = PageRequest.of(
             pageable.pageNumber,
             pageable.pageSize.coerceAtMost(MAX_PAGE_SIZE),

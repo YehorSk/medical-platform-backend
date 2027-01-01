@@ -65,7 +65,6 @@ class PasswordResetService(
             event = UserEvent.RequestResetPassword(
                 userId = user.id!!,
                 email = user.email,
-                username = "${user.firstName} ${user.lastName}",
                 passwordResetToken = otp,
                 expiresInMinutes = OTP_TTL_MINUTES,
                 // Not saved: anyone can call this with someone else's email

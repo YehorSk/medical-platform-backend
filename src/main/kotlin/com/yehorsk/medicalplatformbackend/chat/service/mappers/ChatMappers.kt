@@ -24,7 +24,6 @@ fun UserEntity.toParticipantDto() = ParticipantDto(
     userId = this.id!!,
     firstName = this.firstName,
     lastName = this.lastName,
-    email = this.email,
     title = this.title
 )
 

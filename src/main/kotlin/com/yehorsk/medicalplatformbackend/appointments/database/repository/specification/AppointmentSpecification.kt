@@ -13,7 +13,7 @@ import java.time.Instant
 
 object AppointmentSpecification {
 
-    fun ownedBy(currentUser: UserEntity): Specification<AppointmentEntity>? {
+    fun ownedBy(currentUser: UserEntity): Specification<AppointmentEntity> {
         val userId = currentUser.id!!
         return when (currentUser.role) {
             UserRole.DOCTOR -> Specification { root, _, cb ->
@@ -22,7 +22,8 @@ object AppointmentSpecification {
             UserRole.PATIENT -> Specification { root, _, cb ->
                 cb.equal(root.get<UserEntity>("patient").get<UserId>("id"), userId)
             }
-            UserRole.ADMIN -> null
+            // Who visits which doctor is health data, so admins get nothing even if a role check is missing
+            UserRole.ADMIN -> Specification { _, _, cb -> cb.disjunction() }
         }
     }
 
@@ -86,10 +87,6 @@ object AppointmentSpecification {
             isUpcoming(request.upcoming, now)
         )
 
-        return if (specifications.isEmpty()) {
-            Specification { _, _, _ -> null }
-        } else {
-            Specification.allOf(specifications)
-        }
+        return Specification.allOf(specifications)
     }
 }

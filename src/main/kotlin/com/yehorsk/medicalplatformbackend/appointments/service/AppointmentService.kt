@@ -20,7 +20,6 @@ import com.yehorsk.medicalplatformbackend.appointments.exceptions.InvalidAppoint
 import com.yehorsk.medicalplatformbackend.appointments.exceptions.InvalidAppointmentStatusTransitionException
 import com.yehorsk.medicalplatformbackend.appointments.exceptions.SlotAlreadyBookedException
 import com.yehorsk.medicalplatformbackend.appointments.exceptions.SlotNotAvailableException
-import com.yehorsk.medicalplatformbackend.appointments.mappers.toAdminAppointmentResponseDto
 import com.yehorsk.medicalplatformbackend.appointments.mappers.toDoctorAppointmentResponseDto
 import com.yehorsk.medicalplatformbackend.appointments.mappers.toInstantAtTime
 import com.yehorsk.medicalplatformbackend.appointments.mappers.toPatientAppointmentResponseDto
@@ -239,7 +238,7 @@ class AppointmentService(
 
             UserRole.PATIENT -> appointment.toPatientAppointmentResponseDto()
 
-            UserRole.ADMIN -> appointment.toAdminAppointmentResponseDto()
+            UserRole.ADMIN -> throw AppointmentNotFoundException()
         }
     }
 
@@ -272,7 +271,7 @@ class AppointmentService(
     }
 
     @Transactional
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('ROLE_DOCTOR') or hasRole('ROLE_PATIENT')")
     fun getMyAppointments(
         request: GetAppointmentsWithFilterDto = GetAppointmentsWithFilterDto(),
         pageable: Pageable = Pageable.unpaged(Sort.by(request.sortDirection, "dateTime"))
@@ -292,7 +291,7 @@ class AppointmentService(
                     ap.toDoctorAppointmentResponseDto(med)
                 }
                 UserRole.PATIENT -> ap.toPatientAppointmentResponseDto()
-                UserRole.ADMIN -> ap.toAdminAppointmentResponseDto()
+                UserRole.ADMIN -> throw AppointmentNotFoundException()
             }
         }
 
@@ -318,7 +317,7 @@ class AppointmentService(
     }
 
     @Transactional
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('ROLE_DOCTOR') or hasRole('ROLE_PATIENT')")
     fun getAppointmentById(appointmentId: AppointmentId): AppointmentResponseDto {
         val appointment = appointmentRepository.findById(appointmentId)
             .orElseThrow { AppointmentNotFoundException() }
@@ -348,12 +347,12 @@ class AppointmentService(
 
             UserRole.PATIENT -> appointment.toPatientAppointmentResponseDto(medicalRecordId)
 
-            UserRole.ADMIN -> appointment.toAdminAppointmentResponseDto()
+            UserRole.ADMIN -> throw AppointmentNotFoundException()
         }
     }
 
     @Transactional
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('ROLE_DOCTOR') or hasRole('ROLE_PATIENT')")
     fun getUpcomingAppointments(): List<AppointmentResponseDto> {
         val currentUser = currentUserProvider.getCurrentUserEntity()
         return appointmentRepository
@@ -408,7 +407,7 @@ class AppointmentService(
                 toDoctorAppointmentResponseDto(med)
             }
             UserRole.PATIENT -> toPatientAppointmentResponseDto()
-            UserRole.ADMIN -> toAdminAppointmentResponseDto()
+            UserRole.ADMIN -> throw AppointmentNotFoundException()
         }
 
     private fun validateFutureDateTime(dateTime: Instant) {

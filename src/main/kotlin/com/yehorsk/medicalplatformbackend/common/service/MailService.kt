@@ -44,9 +44,9 @@ class MailService(
 
     private val logger = LoggerFactory.getLogger(javaClass)
 
+    // No name in the reset and verification emails: a stranger can register someone else's address with any text as name
     fun sendPasswordResetEmail(
         email: String,
-        username: String,
         token: String,
         expiresIn: Duration,
         lang: UserLang
@@ -56,7 +56,6 @@ class MailService(
         template = "password-reset",
         subjectKey = "email.password-reset.subject",
         variables = mapOf(
-            "username" to username,
             "code" to token,
             "expiresInMinutes" to expiresIn.toMinutes()
         )
@@ -96,7 +95,6 @@ class MailService(
 
     fun sendVerificationEmail(
         email: String,
-        username: String,
         token: String,
         lang: UserLang
     ) {
@@ -114,7 +112,7 @@ class MailService(
             lang = lang,
             template = "verify-email",
             subjectKey = "email.verify.subject",
-            variables = mapOf("username" to username, "verificationLink" to verificationLink)
+            variables = mapOf("verificationLink" to verificationLink)
         )
     }
 

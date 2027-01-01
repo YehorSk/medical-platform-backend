@@ -7,10 +7,11 @@
         running elements, counter(page)). No flexbox, grid, CSS variables, box-shadow or gradients:
         use tables for layout. The "Noto Sans" family is registered on the renderer (builder.useFont).
 
-        Colours follow the mobile app's light theme (com.yehorsk.theme):
-          primary #0042C7, primaryContainer #2B5CE6, secondaryContainer #AFBEFF,
-          surfaceContainerLow #F3F2FE, surfaceContainer #EDEDF9, onSurface #191B23,
-          onSurfaceVariant #434655, outline #747686, outlineVariant #C3C5D7.
+        Colours follow the Likiatra brand (docs/brand):
+          teal #0E5A61, lighter teal #1F7A80, pale teal #B5DADB (text on teal) and #D5ECEC,
+          coral #FF7A59 (logo only: too light for text), surfaces #F1F7F6, #E6F0EF and #F8FBFB,
+          lines #DCE6E5 and #BFCFCE, text #191B23, #434655 and #747686.
+        Record type colours match the app, so they stay different from the brand colours.
         Body highlight #4FC3F7 matches the app's body map selection.
     -->
     <style th:fragment="styles">
@@ -45,32 +46,25 @@
 
         /* ================= Footer (running element) ================= */
         .footer { position: running(footer); font-size: 7.5pt; color: #747686; }
-        .footer .dot { color: #C3C5D7; padding: 0 1.5mm; }
-        .footer .conf { color: #0042C7; font-weight: bold; }
+        .footer .dot { color: #BFCFCE; padding: 0 1.5mm; }
+        .footer .conf { color: #0E5A61; font-weight: bold; }
 
 
         /* ================= Header band ================= */
         .hero {
             width: 100%;
             border-collapse: collapse;
-            background-color: #0042C7;
+            background-color: #0E5A61;
             border-radius: 3mm;
             margin-bottom: 4mm;
         }
         .hero td { padding: 5mm 6mm; vertical-align: middle; color: #FFFFFF; }
         .hero .logo-cell { width: 16mm; padding-right: 0; }
-        .logo {
-            width: 11mm;
-            height: 11mm;
-            background-color: #FFFFFF;
-            border-radius: 2.5mm;
-            text-align: center;
-        }
-        .logo svg { width: 7mm; height: 7mm; margin-top: 2mm; }
-        .hero .brand { font-size: 8pt; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; color: #AFBEFF; }
+        .logo, .logo svg { width: 11mm; height: 11mm; }
+        .hero .brand { font-size: 8pt; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; color: #B5DADB; }
         .hero .doc-title { font-size: 19pt; font-weight: bold; line-height: 1.15; color: #FFFFFF; }
         .hero .ref-cell { text-align: right; width: 45%; }
-        .hero .ref-label { font-size: 7pt; text-transform: uppercase; letter-spacing: 1px; color: #AFBEFF; }
+        .hero .ref-label { font-size: 7pt; text-transform: uppercase; letter-spacing: 1px; color: #B5DADB; }
         .hero .ref-value { font-size: 7.5pt; color: #FFFFFF; word-wrap: break-word; }
         .hero .badge {
             display: inline-block;
@@ -78,7 +72,7 @@
             font-weight: bold;
             letter-spacing: 1px;
             text-transform: uppercase;
-            color: #0042C7;
+            color: #0E5A61;
             background-color: #FFFFFF;
             border-radius: 5mm;
             padding: 0.6mm 2.5mm;
@@ -90,8 +84,8 @@
         .patient {
             width: 100%;
             border-collapse: collapse;
-            background-color: #F3F2FE;
-            border: 1px solid #E2E1ED;
+            background-color: #F1F7F6;
+            border: 1px solid #DCE6E5;
             border-radius: 3mm;
             margin-bottom: 4mm;
         }
@@ -101,7 +95,7 @@
             width: 12mm;
             height: 12mm;
             border-radius: 6mm;
-            background-color: #2B5CE6;
+            background-color: #1F7A80;
             color: #FFFFFF;
             font-size: 12pt;
             font-weight: bold;
@@ -120,7 +114,7 @@
             font-weight: bold;
             text-transform: uppercase;
             letter-spacing: 1px;
-            color: #0042C7;
+            color: #0E5A61;
             margin: 3.5mm 0 1.2mm 0;
             page-break-after: avoid;
         }
@@ -130,15 +124,15 @@
 
         /* ================= Record card ================= */
         .record {
-            border: 1px solid #E2E1ED;
+            border: 1px solid #DCE6E5;
             border-radius: 3mm;
             margin-bottom: 6mm;
         }
         .record-head {
             width: 100%;
             border-collapse: collapse;
-            background-color: #F3F2FE;
-            border-bottom: 1px solid #E2E1ED;
+            background-color: #F1F7F6;
+            border-bottom: 1px solid #DCE6E5;
             border-radius: 3mm 3mm 0 0;
             page-break-after: avoid;
         }
@@ -158,8 +152,8 @@
             letter-spacing: 0.8px;
             border-radius: 5mm;
             padding: 0.5mm 2.5mm;
-            color: #0042C7;
-            background-color: #DDE1FF;
+            color: #0E5A61;
+            background-color: #D5ECEC;
         }
         /* Record type colours (record.typeKey = lowercase MedicalRecordType) */
         .type-visit         { color: #0042C7; background-color: #DDE1FF; }
@@ -168,14 +162,14 @@
         .type-vaccination   { color: #006064; background-color: #D3F1F3; }
         .type-procedure     { color: #A04100; background-color: #FFE3D1; }
         .type-diagnosis     { color: #BA1A1A; background-color: #FFDAD6; }
-        .type-clinical_note { color: #434655; background-color: #E2E1ED; }
+        .type-clinical_note { color: #434655; background-color: #DCE6E5; }
 
         .meta { width: 100%; border-collapse: collapse; margin: 3mm 0 1mm 0; }
         .meta td { width: 33%; padding: 0 3mm 0 0; vertical-align: top; }
 
         .diagnosis {
-            background-color: #EEF1FF;
-            border-left: 1mm solid #2B5CE6;
+            background-color: #EAF4F4;
+            border-left: 1mm solid #1F7A80;
             border-radius: 0 2mm 2mm 0;
             padding: 2.5mm 4mm;
             font-size: 10pt;
@@ -185,8 +179,8 @@
 
         /* ================= Body schema ================= */
         .schema-box {
-            background-color: #FAF8FF;
-            border: 1px solid #E2E1ED;
+            background-color: #F8FBFB;
+            border: 1px solid #DCE6E5;
             border-radius: 2.5mm;
             padding: 2.5mm 4mm;
             page-break-inside: avoid;
@@ -196,13 +190,13 @@
         .schema-figure { text-align: center; width: 27mm; padding-right: 3mm; }
         .schema-figure svg { width: 23mm; height: 43.9mm; }
         .schema-caption { font-size: 6.8pt; font-weight: bold; color: #747686; text-transform: uppercase; letter-spacing: 1px; margin-top: 1mm; }
-        .schema-list { padding-left: 4mm; border-left: 1px solid #E2E1ED; }
+        .schema-list { padding-left: 4mm; border-left: 1px solid #DCE6E5; }
         .tag {
             display: inline-block;
             font-size: 8.5pt;
             color: #191B23;
             background-color: #FFFFFF;
-            border: 1px solid #C3C5D7;
+            border: 1px solid #BFCFCE;
             border-radius: 5mm;
             padding: 0.4mm 2.5mm 0.4mm 1.5mm;
             margin: 0 1.5mm 1.5mm 0;
@@ -226,20 +220,20 @@
             text-transform: uppercase;
             letter-spacing: 0.8px;
             color: #434655;
-            background-color: #EDEDF9;
+            background-color: #E6F0EF;
             padding: 1.8mm 3mm;
         }
-        table.list td { border-bottom: 1px solid #E2E1ED; padding: 2mm 3mm; vertical-align: top; }
-        table.list tr.alt td { background-color: #FAF8FF; }
+        table.list td { border-bottom: 1px solid #DCE6E5; padding: 2mm 3mm; vertical-align: top; }
+        table.list tr.alt td { background-color: #F8FBFB; }
         table.list tr { page-break-inside: avoid; }
-        .table-box { border: 1px solid #E2E1ED; border-radius: 2.5mm; margin-bottom: 2mm; }
+        .table-box { border: 1px solid #DCE6E5; border-radius: 2.5mm; margin-bottom: 2mm; }
 
         .kind {
             display: inline-block;
             font-size: 7pt;
             font-weight: bold;
             color: #434655;
-            background-color: #E2E1ED;
+            background-color: #DCE6E5;
             border-radius: 1.2mm;
             padding: 0.3mm 1.8mm;
         }
@@ -248,7 +242,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 4mm;
-            background-color: #F3F2FE;
+            background-color: #F1F7F6;
             border-radius: 2.5mm;
             page-break-inside: avoid;
         }
@@ -260,7 +254,7 @@
             height: 4.5mm;
             line-height: 4.5mm;
             border-radius: 2.25mm;
-            background-color: #0042C7;
+            background-color: #0E5A61;
             color: #FFFFFF;
             font-weight: bold;
             font-size: 7pt;

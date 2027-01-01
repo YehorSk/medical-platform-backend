@@ -108,7 +108,6 @@ class AuthService(
             event = UserEvent.Created(
                 userId = user.id!!,
                 email = user.email,
-                username = "${user.firstName} ${user.lastName}",
                 verificationToken = token,
                 lang = user.lang
             )

@@ -63,21 +63,21 @@ class MailServiceTest {
 
     @Test
     fun `verification email has the link as a button and as text`() {
-        service.sendVerificationEmail("jane@example.com", "Jane Doe", "tok-1", UserLang.EN)
+        service.sendVerificationEmail("jane@example.com", "tok-1", UserLang.EN)
         val (subject, html) = sent()
         assertEquals("Verify your email", subject)
-        assertContains(html, "Hello Jane Doe,")
+        assertContains(html, "Hello,")
         assertContains(html, """href="medicalplatform://app/verify-email?token=tok-1"""")
         assertContains(html, ">medicalplatform://app/verify-email?token=tok-1<")
     }
 
     @Test
     fun `reset email uses the recipient's language`() {
-        service.sendPasswordResetEmail("jane@example.com", "Jane Doe", "123456", Duration.ofMinutes(10), UserLang.SK)
+        service.sendPasswordResetEmail("jane@example.com", "123456", Duration.ofMinutes(10), UserLang.SK)
         val (subject, html) = sent()
         assertEquals("Obnovenie hesla", subject)
         assertContains(html, """lang="sk"""")
-        assertContains(html, "Dobrý deň, Jane Doe,")
+        assertContains(html, "Dobrý deň,")
         assertContains(html, ">123456<")
         assertContains(html, "Platnosť kódu vyprší o 10 min.")
     }
@@ -85,7 +85,9 @@ class MailServiceTest {
     @Test
     fun `password changed email shows the time`() {
         service.sendPasswordChangedEmail("jane@example.com", "Jane Doe", Instant.parse("2026-12-25T10:15:00Z"), UserLang.EN)
-        assertContains(sent().second, "was changed on 2026-12-25 10:15 UTC.")
+        val html = sent().second
+        assertContains(html, "Hello Jane Doe,")
+        assertContains(html, "was changed on 2026-12-25 10:15 UTC.")
     }
 
     @Test
@@ -110,7 +112,7 @@ class MailServiceTest {
 
     private val anyMail get() = any(MimeMessage::class.java)
 
-    private fun sendAny() = service.sendVerificationEmail("jane@example.com", "Jane Doe", "tok-1", UserLang.EN)
+    private fun sendAny() = service.sendVerificationEmail("jane@example.com", "tok-1", UserLang.EN)
 
     private fun smtpFailure(code: Int) = MailSendException(
         mapOf<Any, Exception>(
