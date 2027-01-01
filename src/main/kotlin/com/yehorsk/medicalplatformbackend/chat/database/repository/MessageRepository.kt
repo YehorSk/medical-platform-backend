@@ -7,11 +7,28 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.Query
+import java.time.Instant
 
 interface MessageRepository : JpaRepository<MessageEntity, MessageId> {
 
-    fun findByConversationIdOrderByCreatedAtDesc(
+    fun findByConversationIdOrderByCreatedAtDescIdDesc(
         conversationId: ConversationId,
+        pageable: Pageable
+    ): Slice<MessageEntity>
+
+    fun findByIdAndConversationId(id: MessageId, conversationId: ConversationId): MessageEntity?
+
+    @Query("""
+        SELECT m
+        FROM MessageEntity m
+        WHERE m.conversationId = :conversationId
+        AND (m.createdAt < :createdAt OR (m.createdAt = :createdAt AND m.id < :id))
+        ORDER BY m.createdAt DESC, m.id DESC
+    """)
+    fun findOlderMessages(
+        conversationId: ConversationId,
+        createdAt: Instant,
+        id: MessageId,
         pageable: Pageable
     ): Slice<MessageEntity>
 

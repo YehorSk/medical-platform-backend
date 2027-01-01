@@ -14,6 +14,7 @@ fun ConversationEntity.toConversationResponseDto(
     id = this.id!!,
     patient = this.patient.toParticipantDto(),
     doctor = this.doctor.toParticipantDto(),
+    doctorId = this.doctor.doctor?.id,
     lastMessageAt = this.lastMessageAt,
     lastMessage = lastMessage?.toMessageResponseDto(),
     active = active

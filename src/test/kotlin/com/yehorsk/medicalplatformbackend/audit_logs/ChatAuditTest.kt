@@ -17,6 +17,7 @@ import com.yehorsk.medicalplatformbackend.chat.service.MessageService
 import com.yehorsk.medicalplatformbackend.chat.service.dto.request.SendMessageRequestDto
 import com.yehorsk.medicalplatformbackend.chat.service.exceptions.types.ConversationNotActiveException
 import com.yehorsk.medicalplatformbackend.chat.service.exceptions.types.ConversationNotFoundException
+import com.yehorsk.medicalplatformbackend.chat.service.exceptions.types.MessageNotFoundException
 import com.yehorsk.medicalplatformbackend.common.infra.EventPublisher
 import com.yehorsk.medicalplatformbackend.medical_card.database.entity.MedicalCardEntity
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.entity.AccessStatus
@@ -31,8 +32,10 @@ import org.mockito.Mockito.verifyNoMoreInteractions
 import org.mockito.Mockito.`when`
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.SliceImpl
+import java.time.Instant
 import java.util.UUID
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class ChatAuditTest {
@@ -75,7 +78,7 @@ class ChatAuditTest {
     @Test
     fun `opening messages is audited once`() {
         access(AccessStatus.APPROVED)
-        `when`(messages.findByConversationIdOrderByCreatedAtDesc(id, PageRequest.of(0, 20))).thenReturn(SliceImpl(emptyList()))
+        `when`(messages.findByConversationIdOrderByCreatedAtDescIdDesc(id, PageRequest.of(0, 20))).thenReturn(SliceImpl(emptyList()))
 
         reading(doctor).getConversationMessages(id, 20)
 
@@ -84,10 +87,34 @@ class ChatAuditTest {
     }
 
     @Test
+    fun `every page of older messages is audited`() {
+        access(AccessStatus.APPROVED)
+        val shown = MessageEntity(id = messageId, conversationId = id, sender = patient, content = "new", createdAt = Instant.parse("2026-12-31T10:00:00Z"))
+        val older = listOf("second", "first").map { MessageEntity(id = UUID.randomUUID(), conversationId = id, sender = patient, content = it) }
+        `when`(messages.findByIdAndConversationId(messageId, id)).thenReturn(shown)
+        `when`(messages.findOlderMessages(id, shown.createdAt, messageId, PageRequest.of(0, 20))).thenReturn(SliceImpl(older))
+
+        val page = reading(doctor).getConversationMessages(id, 20, before = messageId)
+
+        assertEquals(listOf("first", "second"), page.map { it.content })
+        audit.verifyEntry(doctor, patient, AuditLogAction.READ, AuditSubject.CONVERSATION, AuditLogOutcome.SUCCESS, "Opened older messages of conversation $id")
+        verifyNoMoreInteractions(audit)
+    }
+
+    @Test
+    fun `a message from another conversation cannot be used to load older ones`() {
+        access(AccessStatus.APPROVED)
+        assertFailsWith<MessageNotFoundException> { reading(doctor).getConversationMessages(id, 20, before = messageId) }
+        verify(messages).findByIdAndConversationId(messageId, id)
+        verifyNoMoreInteractions(messages)
+        verifyNoInteractions(audit)
+    }
+
+    @Test
     fun `strangers and doctors without access are refused and audited`() {
         access(AccessStatus.REVOKED)
         listOf(stranger, doctor).forEach { user ->
-            assertFailsWith<ConversationNotFoundException> { reading(user).getConversationMessages(id, 20) }
+            assertFailsWith<ConversationNotFoundException> { reading(user).getConversationMessages(id, 20, before = messageId) }
             audit.verifyEntry(user, patient, AuditLogAction.READ, AuditSubject.CONVERSATION, AuditLogOutcome.DENIED, "Attempted to open conversation $id without access")
         }
         verifyNoMoreInteractions(audit)

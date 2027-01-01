@@ -9,10 +9,12 @@ import com.yehorsk.medicalplatformbackend.chat.database.repository.MessageReposi
 import com.yehorsk.medicalplatformbackend.chat.service.dto.response.ConversationResponseDto
 import com.yehorsk.medicalplatformbackend.chat.service.dto.response.MessageResponseDto
 import com.yehorsk.medicalplatformbackend.chat.service.exceptions.types.ConversationNotFoundException
+import com.yehorsk.medicalplatformbackend.chat.service.exceptions.types.MessageNotFoundException
 import com.yehorsk.medicalplatformbackend.chat.service.mappers.toConversationResponseDto
 import com.yehorsk.medicalplatformbackend.chat.service.mappers.toMessageResponseDto
 import com.yehorsk.medicalplatformbackend.chat.service.mappers.toParticipantDto
 import com.yehorsk.medicalplatformbackend.common.domain.type.ConversationId
+import com.yehorsk.medicalplatformbackend.common.domain.type.MessageId
 import com.yehorsk.medicalplatformbackend.common.domain.type.UserId
 import com.yehorsk.medicalplatformbackend.common.security.CurrentUserProvider
 import com.yehorsk.medicalplatformbackend.patient_doctor_access.database.repository.PatientHasDoctorRepository
@@ -34,7 +36,8 @@ class ConversationService(
 
     fun getConversationMessages(
         conversationId: ConversationId,
-        pageSize: Int
+        pageSize: Int,
+        before: MessageId? = null
     ): List<MessageResponseDto>{
         val userId = currentUserProvider.getCurrentUserId()
         val conversation = conversationRepository.findConversationEntityByParticipantId(
@@ -43,12 +46,15 @@ class ConversationService(
         ) ?: denyAccess(conversationId, userId)
         if (!canRead(conversation, userId)) denyAccess(conversationId, userId)
 
-        val messages = messageRepository
-            .findByConversationIdOrderByCreatedAtDesc(
-                conversationId,
-                pageable = PageRequest.of(0, pageSize.coerceIn(1, MAX_PAGE_SIZE))
-            )
-            .content
+        val pageable = PageRequest.of(0, pageSize.coerceIn(1, MAX_PAGE_SIZE))
+        val page = if (before == null) {
+            messageRepository.findByConversationIdOrderByCreatedAtDescIdDesc(conversationId, pageable)
+        } else {
+            val message = messageRepository.findByIdAndConversationId(before, conversationId)
+                ?: throw MessageNotFoundException()
+            messageRepository.findOlderMessages(conversationId, message.createdAt, before, pageable)
+        }
+        val messages = page.content
             .asReversed()
             .map {
                 it.toMessageResponseDto()
@@ -56,7 +62,8 @@ class ConversationService(
 
         auditLogService.recordForPatient(
             userId, conversation.patient.id!!, AuditLogAction.READ, AuditSubject.CONVERSATION, AuditLogOutcome.SUCCESS,
-            "Opened messages of conversation $conversationId"
+            if (before == null) "Opened messages of conversation $conversationId"
+            else "Opened older messages of conversation $conversationId"
         )
         return messages
     }
@@ -96,6 +103,7 @@ class ConversationService(
                 id = it.id!!,
                 patient = it.patient.toParticipantDto(),
                 doctor = it.doctor.toParticipantDto(),
+                doctorId = it.doctor.doctor?.id,
                 lastMessageAt = it.lastMessageAt,
                 lastMessage = if (isDoctorSide && !active) null
                 else latestMessages[it.id]?.toMessageResponseDto(),

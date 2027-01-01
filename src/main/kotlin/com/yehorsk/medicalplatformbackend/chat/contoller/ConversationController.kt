@@ -4,6 +4,7 @@ import com.yehorsk.medicalplatformbackend.chat.service.ConversationService
 import com.yehorsk.medicalplatformbackend.chat.service.dto.response.ConversationResponseDto
 import com.yehorsk.medicalplatformbackend.chat.service.dto.response.MessageResponseDto
 import com.yehorsk.medicalplatformbackend.common.domain.type.ConversationId
+import com.yehorsk.medicalplatformbackend.common.domain.type.MessageId
 import com.yehorsk.medicalplatformbackend.common.service.dto.ApiResponseWithData
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -34,9 +35,10 @@ class ConversationController(
     @GetMapping("/{conversationId}/messages")
     fun getConversationMessages(
         @PathVariable conversationId: ConversationId,
-        @RequestParam(defaultValue = "50") pageSize: Int
+        @RequestParam(defaultValue = "50") pageSize: Int,
+        @RequestParam(required = false) before: MessageId?
     ): ApiResponseWithData<List<MessageResponseDto>> {
-        val messages = conversationService.getConversationMessages(conversationId, pageSize)
+        val messages = conversationService.getConversationMessages(conversationId, pageSize, before)
         return ApiResponseWithData(data = messages)
     }
 }

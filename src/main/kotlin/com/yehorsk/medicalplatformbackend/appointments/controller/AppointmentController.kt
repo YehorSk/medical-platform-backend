@@ -102,7 +102,11 @@ class AppointmentController(
         @RequestBody request: GetAppointmentsWithFilterDto,
         @PageableDefault(size = 10) pageable: Pageable
     ): PagedResponseDto<AppointmentResponseDto> {
-        return appointmentService.getMyAppointments(request, pageable)
+        val direction = pageable.sort.getOrderFor("dateTime")?.direction ?: request.sortDirection
+        return appointmentService.getMyAppointments(
+            request,
+            PageRequest.of(pageable.pageNumber, pageable.pageSize, byDateTime(direction))
+        )
     }
 
     // Without `size` all matching appointments are returned; sorting is always by dateTime
@@ -118,7 +122,7 @@ class AppointmentController(
         @RequestParam(required = false) page: Int?,
         @RequestParam(required = false) size: Int?
     ): PagedResponseDto<AppointmentResponseDto> {
-        val sort = Sort.by(request.sortDirection, "dateTime")
+        val sort = byDateTime(request.sortDirection)
         val pageable = if (size == null) {
             if (page != null) throw InvalidAppointmentFilterException()
             Pageable.unpaged(sort)
@@ -130,6 +134,8 @@ class AppointmentController(
         }
         return appointmentService.getMyAppointments(request, pageable)
     }
+
+    private fun byDateTime(direction: Sort.Direction) = Sort.by(direction, "dateTime", "id")
 
     private companion object {
         const val MAX_PAGE_SIZE = 100
